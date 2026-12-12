@@ -113,6 +113,16 @@ fun VoiceAndWakeTabContent(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    if (phraseInput.trim() != prefs.wakeWordPhrase.trim() && phraseInput.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = {
+                                onToggleWakeWord(wakeWordRunning, phraseInput.trim(), prefs.wakeWordSensitivity)
+                            }
+                        ) {
+                            Text("Save Custom Wake Phrase")
+                        }
+                    }
                     var sliderSensitivity by remember(prefs.wakeWordSensitivity) {
                         mutableStateOf(prefs.wakeWordSensitivity)
                     }

@@ -35,6 +35,7 @@ import com.example.core.repository.TodoRepository
 import com.example.core.security.AutonomyPolicyGuard
 import com.example.core.security.PolicyDecision
 import com.example.core.security.PromptInjectionFirewall
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -89,7 +90,14 @@ class LilyOrchestrator(
     private val actionExecutor: AndroidActionExecutor,
     private val thermalGovernor: ThermalBatteryGovernor
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scopeHandler = CoroutineExceptionHandler { _, throwable ->
+        _liveState.value = _liveState.value.copy(
+            isGenerating = false,
+            streamingReply = "",
+            lastFallbackBanner = "Recovered from unexpected error: ${throwable.message ?: throwable.javaClass.simpleName}"
+        )
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + scopeHandler)
     private val _liveState = MutableStateFlow(OrchestratorLiveState())
     val liveState: StateFlow<OrchestratorLiveState> = _liveState.asStateFlow()
 
@@ -268,41 +276,52 @@ class LilyOrchestrator(
             )
 
             lastInferenceTimestamp = System.currentTimeMillis()
-            brainRouter.streamWithFallback(request, targetBrainId).collect { ev ->
-                when (ev) {
-                    is BrainStreamEvent.TokenChunk -> {
-                        _liveState.value = _liveState.value.copy(streamingReply = ev.accumulatedText)
-                        onStreamChunk?.invoke(ev.accumulatedText)
-                    }
-                    is BrainStreamEvent.Completed -> {
-                        lastInferenceTimestamp = System.currentTimeMillis()
-                        if (ev.tokensPerSec != null && ev.brainId != LilyPreferences.BUILTIN_BRAIN_ID) {
-                            modelRegistry.updateSpeedStats(ev.brainId, ev.tokensPerSec, ev.latencyMs)
+            try {
+                brainRouter.streamWithFallback(request, targetBrainId).collect { ev ->
+                    when (ev) {
+                        is BrainStreamEvent.TokenChunk -> {
+                            _liveState.value = _liveState.value.copy(streamingReply = ev.accumulatedText)
+                            onStreamChunk?.invoke(ev.accumulatedText)
                         }
-                        val fallbackBanner = governorBanner ?: if (ev.fellBackFrom != null) {
-                            "Fell back from ${ev.fellBackFrom} to Built-in Brain (${ev.fallbackReason ?: "model unavailable"})."
-                        } else null
+                        is BrainStreamEvent.Completed -> {
+                            lastInferenceTimestamp = System.currentTimeMillis()
+                            if (ev.tokensPerSec != null && ev.brainId != LilyPreferences.BUILTIN_BRAIN_ID) {
+                                modelRegistry.updateSpeedStats(ev.brainId, ev.tokensPerSec, ev.latencyMs)
+                            }
+                            val fallbackBanner = governorBanner ?: if (ev.fellBackFrom != null) {
+                                "Fell back from ${ev.fellBackFrom} to Built-in Brain (${ev.fallbackReason ?: "model unavailable"})."
+                            } else null
 
-                        conversationRepo.appendMessage(
-                            role = MessageRole.ASSISTANT,
-                            content = ev.finalText,
-                            brainIdUsed = ev.brainId,
-                            agentRole = "${persona.name} · ${AgentRole.CONVERSATION.label}",
-                            latencyMs = ev.latencyMs
-                        )
-                        _liveState.value = _liveState.value.copy(
-                            isGenerating = false,
-                            streamingReply = "",
-                            lastFallbackBanner = fallbackBanner
-                        )
-                        onCompleted?.invoke(ev.finalText)
-                    }
-                    is BrainStreamEvent.Failed -> {
-                        conversationRepo.appendMessage(MessageRole.SYSTEM, ev.errorMessage, targetBrainId)
-                        _liveState.value = _liveState.value.copy(isGenerating = false, streamingReply = "")
-                        onCompleted?.invoke(ev.errorMessage)
+                            conversationRepo.appendMessage(
+                                role = MessageRole.ASSISTANT,
+                                content = ev.finalText,
+                                brainIdUsed = ev.brainId,
+                                agentRole = "${persona.name} · ${AgentRole.CONVERSATION.label}",
+                                latencyMs = ev.latencyMs
+                            )
+                            _liveState.value = _liveState.value.copy(
+                                isGenerating = false,
+                                streamingReply = "",
+                                lastFallbackBanner = fallbackBanner
+                            )
+                            onCompleted?.invoke(ev.finalText)
+                        }
+                        is BrainStreamEvent.Failed -> {
+                            conversationRepo.appendMessage(MessageRole.SYSTEM, ev.errorMessage, targetBrainId)
+                            _liveState.value = _liveState.value.copy(isGenerating = false, streamingReply = "")
+                            onCompleted?.invoke(ev.errorMessage)
+                        }
                     }
                 }
+            } catch (t: Throwable) {
+                if (t is kotlinx.coroutines.CancellationException) {
+                    _liveState.value = _liveState.value.copy(isGenerating = false, streamingReply = "")
+                    throw t
+                }
+                val errMsg = "Recovered safely: ${t.message ?: t.javaClass.simpleName}"
+                runCatching { conversationRepo.appendMessage(MessageRole.SYSTEM, errMsg, targetBrainId) }
+                _liveState.value = _liveState.value.copy(isGenerating = false, streamingReply = "")
+                onCompleted?.invoke(errMsg)
             }
         }
     }

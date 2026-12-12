@@ -28,7 +28,28 @@ class LilyTaskWorker(
     override suspend fun doWork(): Result {
         val taskId = inputData.getString(KEY_TASK_ID) ?: return Result.failure()
         val mode = inputData.getString(KEY_MODE) ?: MODE_PLAN
-        val container = (applicationContext as LilyApplication).container
+        val app = applicationContext as? LilyApplication ?: return Result.failure()
+        val container = app.container
+        return try {
+            runWorkerInternal(taskId, mode, container)
+        } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            runCatching {
+                container.taskRepository.updateState(
+                    taskId = taskId,
+                    state = TaskState.FAILED,
+                    errorMessage = "Worker error: ${t.message ?: t.javaClass.simpleName}"
+                )
+            }
+            Result.failure()
+        }
+    }
+
+    private suspend fun runWorkerInternal(
+        taskId: String,
+        mode: String,
+        container: com.example.LilyAppContainer
+    ): Result {
         val taskRepo = container.taskRepository
         val prefs = container.preferencesRepository.preferences.first()
 

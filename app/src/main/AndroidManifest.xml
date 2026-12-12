@@ -75,7 +75,7 @@
         <service
             android:name=".capability.tile.LilyQuickTileService"
             android:exported="true"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@drawable/ic_lily_notification"
             android:label="@string/quick_tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
