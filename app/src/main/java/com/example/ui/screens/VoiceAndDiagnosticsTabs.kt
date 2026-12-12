@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,9 +49,9 @@ import com.example.core.model.LilyPreferences
 import com.example.core.model.VoiceCallMode
 import com.example.ui.DeviceResourceSnapshot
 import com.example.ui.theme.AmberSecondary
+import com.example.ui.theme.CalmBluePrimary
+import com.example.ui.theme.CalmCalmMintSuccess
 import com.example.ui.theme.CoralError
-import com.example.ui.theme.MintSuccess
-import com.example.ui.theme.SageTealPrimary
 
 @Composable
 fun VoiceAndWakeTabContent(
@@ -152,7 +153,7 @@ fun VoiceAndWakeTabContent(
                         text = "${voiceState.sttBackendNote} · Route: ${voiceState.audioRouteLabel}" +
                             if (voiceState.echoCancelerAvailable) " · AEC Ready" else "",
                         style = MaterialTheme.typography.bodySmall,
-                        color = SageTealPrimary
+                        color = CalmBluePrimary
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     SettingSwitchRow(
@@ -301,13 +302,15 @@ fun VoiceAndWakeTabContent(
                             )
                         }
                     }
+                    var speechRateDrag by remember(prefs.ttsSpeechRate) { mutableFloatStateOf(prefs.ttsSpeechRate) }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Speech Rate: ${"%.2f".format(prefs.ttsSpeechRate)}x", style = MaterialTheme.typography.labelMedium)
+                    Text("Speech Rate: ${"%.2f".format(speechRateDrag)}x", style = MaterialTheme.typography.labelMedium)
                     Slider(
-                        value = prefs.ttsSpeechRate,
-                        onValueChange = {
+                        value = speechRateDrag,
+                        onValueChange = { speechRateDrag = it },
+                        onValueChangeFinished = {
                             onUpdateVoiceSettings(
-                                prefs.ttsEnabled, prefs.ttsAutoSpeakInVoiceMode, it,
+                                prefs.ttsEnabled, prefs.ttsAutoSpeakInVoiceMode, speechRateDrag,
                                 prefs.ttsPitch, prefs.continuousVoiceMode, prefs.bargeInEnabled, prefs.recognitionLanguageTag
                             )
                         },
@@ -331,7 +334,7 @@ fun VoiceAndWakeTabContent(
                         onCheckedChange = { onToggleProactive(it, prefs.quietHoursStartHour, prefs.quietHoursEndHour) }
                     )
                     SettingSwitchRow(
-                        title = "Dark Obsidian Theme",
+                        title = "Dark Calm Blue Theme",
                         checked = prefs.darkTheme,
                         onCheckedChange = onToggleDarkTheme
                     )

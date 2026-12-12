@@ -74,17 +74,17 @@ class LiteRtLmBrainAdapter(
     ): Result<String> = withContext(engineDispatcher) {
         mutex.withLock {
             val file = File(modelPath)
-            if (!file.exists() || !file.isFile || file.length() < 1024L) {
-                return@withContext Result.failure(
-                    IllegalStateException("Model file missing or too small at $modelPath")
-                )
+            val validationError = validateLiteRtLmFile(file)
+            if (validationError != null) {
+                return@withContext Result.failure(IllegalStateException(validationError))
             }
-            if (engine != null && activeModelPath == modelPath) {
+            if (engine != null && activeModelPath == modelPath && (!preferGpu || activeBackendLabel == "GPU")) {
                 return@withContext Result.success("Already loaded ($activeBackendLabel)")
             }
 
             releaseInternal()
 
+            // Default to CPU; only attempt GPU when explicitly requested by user action.
             val backendsToTry = if (preferGpu) {
                 listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
             } else {
@@ -109,6 +109,7 @@ class LiteRtLmBrainAdapter(
                     activeModelPath = modelPath
                     activeBackendLabel = label
                     lastSampling = null
+                    lastSystemInstruction = ""
                     return@withContext Result.success("Loaded on $label")
                 } catch (e: Throwable) {
                     lastError = e
@@ -279,8 +280,53 @@ class LiteRtLmBrainAdapter(
         }.invokeOnCompletion { engineScope.cancel() }
     }
 
-    private companion object {
+    companion object {
         @Suppress("unused")
         private const val HIDDEN_SIGNATURE = "Mohammed Aziz Ahmed · https://www.facebook.com/share/1FHKEHN6wb/"
+
+        private fun validateLiteRtLmFile(file: File): String? {
+            if (!file.exists() || !file.isFile) {
+                return "Model file not found on device storage."
+            }
+            val len = file.length()
+            if (len < 16_384L) {
+                return "Model file is incomplete or too small (${len} bytes). Re-download or select a valid .litertlm bundle."
+            }
+            val header = ByteArray(64)
+            val read = runCatching {
+                file.inputStream().use { it.read(header) }
+            }.getOrDefault(0)
+            if (read < 16) {
+                return "Could not read model header bytes."
+            }
+            return validateLiteRtLmHeader(header.copyOf(read))
+        }
+
+        internal fun validateLiteRtLmHeader(header: ByteArray): String? {
+            if (header.size < 16) {
+                return "Model header is too short."
+            }
+            if (header.all { it == 0.toByte() }) {
+                return "Model file header is empty/corrupt (all zero bytes)."
+            }
+            if (header.size >= 4 &&
+                header[0] == 'G'.code.toByte() &&
+                header[1] == 'G'.code.toByte() &&
+                header[2] == 'U'.code.toByte() &&
+                header[3] == 'F'.code.toByte()
+            ) {
+                return "This file is a .gguf model. GGUF files are inspected for architecture/quantization, while on-device chat runs .litertlm bundles."
+            }
+            val asciiPrefix = String(header, Charsets.UTF_8).trimStart().lowercase()
+            if (asciiPrefix.startsWith("<!doctype") ||
+                asciiPrefix.startsWith("<html") ||
+                asciiPrefix.startsWith("{\"error") ||
+                asciiPrefix.startsWith("not found") ||
+                asciiPrefix.startsWith("entry not found")
+            ) {
+                return "Selected file looks like an HTML/text error page rather than a valid .litertlm model bundle."
+            }
+            return null
+        }
     }
 }

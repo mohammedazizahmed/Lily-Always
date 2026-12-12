@@ -49,6 +49,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +60,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -86,8 +89,8 @@ import com.example.ui.screens.MemoryScreen
 import com.example.ui.screens.SystemScreen
 import com.example.ui.screens.TasksScreen
 import com.example.ui.screens.VoiceOverlaySheet
+import com.example.ui.theme.CalmBluePrimary
 import com.example.ui.theme.LilyTheme
-import com.example.ui.theme.SageTealPrimary
 import kotlinx.coroutines.launch
 
 private data class NavItem(
@@ -183,6 +186,7 @@ fun LilyAppRoot(
     val autoLoadOnDeviceImport by viewModel.autoLoadOnDeviceImport.collectAsStateWithLifecycle()
 
     var pendingVoiceAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -196,7 +200,10 @@ fun LilyAppRoot(
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { _ -> }
+    ) { _ ->
+        pendingNotificationAction?.invoke()
+        pendingNotificationAction = null
+    }
 
     val safModelPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -221,11 +228,16 @@ fun LilyAppRoot(
         }
     }
 
-    fun ensureNotificationPermissionIfNeeded() {
+    fun ensureNotificationPermissionIfNeeded(then: (() -> Unit)? = null) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            if (!granted) notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            if (!granted) {
+                pendingNotificationAction = then
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return
+            }
         }
+        then?.invoke()
     }
 
     fun requestUnlock(isVault: Boolean) {
@@ -285,6 +297,22 @@ fun LilyAppRoot(
         }
     }
 
+    val systemUriHandler = LocalUriHandler.current
+    val safeUriHandler = remember(systemUriHandler, scope, snackbarHostState) {
+        object : UriHandler {
+            override fun openUri(uri: String) {
+                runCatching {
+                    systemUriHandler.openUri(uri)
+                }.onFailure {
+                    scope.launch {
+                        snackbarHostState.showSnackbar("No browser app available to open link.")
+                    }
+                }
+            }
+        }
+    }
+
+    CompositionLocalProvider(LocalUriHandler provides safeUriHandler) {
     LilyTheme(darkTheme = prefs.darkTheme) {
         Box(
             modifier = Modifier
@@ -301,7 +329,7 @@ fun LilyAppRoot(
                         Icon(
                             imageVector = Icons.Rounded.Lock,
                             contentDescription = "Locked",
-                            tint = SageTealPrimary,
+                            tint = CalmBluePrimary,
                             modifier = Modifier.size(64.dp)
                         )
                         Spacer(modifier = Modifier.height(16.dp))
@@ -538,8 +566,9 @@ fun LilyAppRoot(
                                         onToggleWakeWord = { enable, phrase, sens ->
                                             if (enable) {
                                                 runWithMicPermission {
-                                                    ensureNotificationPermissionIfNeeded()
-                                                    viewModel.toggleWakeWordService(true, phrase, sens)
+                                                    ensureNotificationPermissionIfNeeded {
+                                                        viewModel.toggleWakeWordService(true, phrase, sens)
+                                                    }
                                                 }
                                             } else {
                                                 viewModel.toggleWakeWordService(false, phrase, sens)
@@ -553,10 +582,23 @@ fun LilyAppRoot(
                                         onPanicWipe = { viewModel.triggerPanicWipe() },
                                         onToggleSkill = { id, en -> viewModel.setSkillEnabled(id, en) },
                                         onOpenAccessibilitySettings = {
-                                            context.startActivity(
-                                                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                            )
+                                            runCatching {
+                                                context.startActivity(
+                                                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                )
+                                            }.onFailure {
+                                                runCatching {
+                                                    context.startActivity(
+                                                        Intent(Settings.ACTION_SETTINGS)
+                                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    )
+                                                }.onFailure {
+                                                    scope.launch {
+                                                        snackbarHostState.showSnackbar("Unable to open device Settings.")
+                                                    }
+                                                }
+                                            }
                                         },
                                         onRefreshDiagnostics = { viewModel.refreshDeviceResources() },
                                         onClearDiagnostics = { viewModel.clearDiagnostics() }
@@ -596,6 +638,7 @@ fun LilyAppRoot(
                 )
             }
         }
+    }
     }
 }
 

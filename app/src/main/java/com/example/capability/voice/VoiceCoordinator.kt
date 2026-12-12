@@ -273,11 +273,11 @@ class VoiceCoordinator(
     }
 
     fun openVoiceSession(startListeningNow: Boolean = true) = runOnMain {
+        val wakeWasActive = WakeWordEventBus.isRunning.value
         WakeWordEventBus.setVoiceSessionActive(true)
         runCatching { detectSttAndAudioHardware() }
         val gov = runCatching { governor.evaluate() }.getOrNull()
         val lowBatPtt = gov != null && !gov.isCharging && gov.batteryPercent in 1..15
-        runCatching { audioManager?.mode = AudioManager.MODE_IN_COMMUNICATION }
 
         _state.update {
             it.copy(
@@ -292,7 +292,16 @@ class VoiceCoordinator(
             startSleepTimer(currentPrefs.voiceSleepTimerMinutes)
         }
         if (startListeningNow) {
-            startListening()
+            if (wakeWasActive) {
+                scope.launch {
+                    delay(220L)
+                    if (_state.value.isVoiceModeOpen && !_state.value.isMuted && !_state.value.isPausedByUser) {
+                        startListening()
+                    }
+                }
+            } else {
+                startListening()
+            }
         }
     }
 
@@ -303,7 +312,6 @@ class VoiceCoordinator(
         stopListeningInternal()
         abandonAudioFocus()
         WakeWordEventBus.setVoiceSessionActive(false)
-        runCatching { audioManager?.mode = AudioManager.MODE_NORMAL }
         _state.update {
             it.copy(
                 isVoiceModeOpen = false,

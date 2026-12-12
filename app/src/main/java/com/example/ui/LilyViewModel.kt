@@ -205,18 +205,19 @@ class LilyViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     fun setManualBrainOverride(id: String?) {
+        if (id == null) {
+            _manualBrainOverrideId.value = null
+            return
+        }
+        val selected = models.value.firstOrNull { it.id == id }
+        if (selected != null && selected.format != ModelFormat.LITERT_LM.name && selected.id != LilyPreferences.BUILTIN_BRAIN_ID) {
+            _statusBanner.value = "${selected.displayName} (${selected.format}) is metadata-inspected only; select a .litertlm model to run on-device."
+            return
+        }
         _manualBrainOverrideId.value = id
-        if (id != null && id != LilyPreferences.BUILTIN_BRAIN_ID) {
-            val selected = models.value.firstOrNull { it.id == id }
-            if (selected != null) {
-                if (selected.format == ModelFormat.LITERT_LM.name &&
-                    selected.compatibilityStatus == CompatibilityStatus.COMPATIBLE.name &&
-                    !selected.isLoaded
-                ) {
-                    loadModel(selected.id, preferGpu = selected.supportsGpu)
-                } else if (selected.format != ModelFormat.LITERT_LM.name) {
-                    _statusBanner.value = "${selected.displayName} (${selected.format}) is metadata-inspected only; use System > Brains to load a .litertlm model."
-                }
+        if (id != LilyPreferences.BUILTIN_BRAIN_ID && selected != null) {
+            if (selected.compatibilityStatus == CompatibilityStatus.COMPATIBLE.name && !selected.isLoaded) {
+                loadModel(selected.id, preferGpu = false)
             }
         }
     }
@@ -567,15 +568,16 @@ class LilyViewModel(application: Application) : AndroidViewModel(application) {
                             )
                             val activated = brainRouter.activatePrimaryBrain(model.id)
                             _downloadState.value = ModelDownloadUiState(isDownloading = false)
-                            _statusBanner.value = if (activated.isSuccess) {
-                                "Loaded from device & activated: ${model.displayName}."
+                            if (activated.isSuccess) {
+                                _manualBrainOverrideId.value = null
+                                _statusBanner.value = "Loaded from phone storage & activated: ${model.displayName}."
                             } else {
-                                "Imported ${model.displayName}, but auto-load failed: ${activated.exceptionOrNull()?.message}. Tap Load Model below."
+                                _statusBanner.value = "Imported ${model.displayName}, but auto-load failed: ${activated.exceptionOrNull()?.message}. Tap Load Model (CPU) below."
                             }
                             refreshDeviceResources()
                         } else {
                             _downloadState.value = ModelDownloadUiState(isDownloading = false)
-                            _statusBanner.value = "Imported ${model.displayName} from device. Tap Load Model below to run."
+                            _statusBanner.value = "Imported ${model.displayName} from phone storage. Tap Load Model (CPU) below to run."
                         }
                     } else {
                         _downloadState.value = ModelDownloadUiState(isDownloading = false)
@@ -617,7 +619,12 @@ class LilyViewModel(application: Application) : AndroidViewModel(application) {
     fun activatePrimaryBrain(modelId: String) {
         viewModelScope.launch {
             val res = brainRouter.activatePrimaryBrain(modelId)
-            _statusBanner.value = if (res.isSuccess) "Primary brain updated." else "Activation failed: ${res.exceptionOrNull()?.message}."
+            if (res.isSuccess) {
+                _manualBrainOverrideId.value = null
+                _statusBanner.value = "Primary brain updated."
+            } else {
+                _statusBanner.value = "Activation failed: ${res.exceptionOrNull()?.message}."
+            }
             refreshDeviceResources()
         }
     }

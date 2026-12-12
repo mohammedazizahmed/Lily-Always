@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.brain.GgufMetadataInspector
+import com.example.brain.LiteRtLmBrainAdapter
 import com.example.brain.RepetitionGuard
 import com.example.brain.Utf8StreamBuffer
 import com.example.capability.action.DeterministicIntent
@@ -330,5 +331,22 @@ class LilyPureUnitTests {
 
         val nonLilySpeech = WakePhraseMatcher.match("Hey everyone let's check the news")
         assertFalse(nonLilySpeech.matched)
+    }
+
+    @Test
+    fun `litertlm header guard rejects html error pages gguf files and zero headers before native load`() {
+        assertTrue(LiteRtLmBrainAdapter.validateLiteRtLmHeader(ByteArray(64)) != null)
+        assertTrue(
+            LiteRtLmBrainAdapter.validateLiteRtLmHeader(
+                "<!DOCTYPE html><html>404</html>".toByteArray(StandardCharsets.UTF_8)
+            ) != null
+        )
+        assertTrue(
+            LiteRtLmBrainAdapter.validateLiteRtLmHeader(
+                byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte(), 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+            ) != null
+        )
+        val validBinary = ByteArray(32) { idx -> (idx + 17).toByte() }
+        assertNull(LiteRtLmBrainAdapter.validateLiteRtLmHeader(validBinary))
     }
 }

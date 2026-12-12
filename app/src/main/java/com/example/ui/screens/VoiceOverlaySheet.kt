@@ -65,9 +65,9 @@ import com.example.core.model.LilyPreferences
 import com.example.core.model.VoiceCallMode
 import com.example.core.model.VoicePhase
 import com.example.ui.theme.AmberSecondary
+import com.example.ui.theme.CalmBluePrimary
+import com.example.ui.theme.CalmCalmMintSuccess
 import com.example.ui.theme.CoralError
-import com.example.ui.theme.MintSuccess
-import com.example.ui.theme.SageTealPrimary
 import java.util.Locale
 
 @Composable
@@ -85,7 +85,7 @@ fun VoiceOverlaySheet(
     val isCarOrWalking = prefs.voiceCallMode == VoiceCallMode.CAR_MODE || prefs.voiceCallMode == VoiceCallMode.WALKING_MODE
 
     val phaseColor = when (voiceState.phase) {
-        VoicePhase.LISTENING -> SageTealPrimary
+        VoicePhase.LISTENING -> CalmBluePrimary
         VoicePhase.PROCESSING -> AmberSecondary
         VoicePhase.SPEAKING -> MintSuccess
         VoicePhase.PAUSED -> MaterialTheme.colorScheme.onSurfaceVariant
@@ -381,7 +381,7 @@ fun VoiceOverlaySheet(
                 if (voiceState.phase == VoicePhase.SPEAKING || voiceState.phase == VoicePhase.PROCESSING) {
                     Button(
                         onClick = onInterruptAndSpeak,
-                        colors = ButtonDefaults.buttonColors(containerColor = AmberSecondary, contentColor = Color(0xFF0D1114)),
+                        colors = ButtonDefaults.buttonColors(containerColor = AmberSecondary, contentColor = MaterialTheme.colorScheme.background),
                         modifier = Modifier.weight(1.1f).height(btnHeight).testTag("voice_interrupt_button")
                     ) {
                         Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(18.dp))

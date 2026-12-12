@@ -54,8 +54,8 @@ import com.example.core.data.db.MemoryEntryEntity
 import com.example.core.model.MemoryCategory
 import com.example.core.model.MemoryPrivacyTier
 import com.example.ui.theme.AmberSecondary
+import com.example.ui.theme.CalmBluePrimary
 import com.example.ui.theme.CoralError
-import com.example.ui.theme.SageTealPrimary
 
 @Composable
 fun MemoryScreen(
@@ -272,7 +272,7 @@ fun MemoryScreen(
                 val tierColor = when (entry.privacyTier) {
                     MemoryPrivacyTier.VAULT.name -> CoralError
                     MemoryPrivacyTier.SENSITIVE.name -> AmberSecondary
-                    else -> SageTealPrimary
+                    else -> CalmBluePrimary
                 }
 
                 Card(

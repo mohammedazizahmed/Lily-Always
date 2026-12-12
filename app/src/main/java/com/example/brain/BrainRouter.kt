@@ -67,9 +67,11 @@ class BrainRouter(
             return
         }
 
-        val loadResult = loadModel(model.id, preferGpu = model.supportsGpu)
+        val loadResult = loadModel(model.id, preferGpu = false)
         if (loadResult.isFailure) {
             recoverToBuiltIn("Failed to reload primary brain on startup: ${loadResult.exceptionOrNull()?.message}")
+        } else {
+            modelSlotRepo.syncPrimaryBrainToUnpinnedSlots(model.id)
         }
     }
 
@@ -80,10 +82,12 @@ class BrainRouter(
         manualOverrideId: String? = null
     ): Pair<String, ModelSlotRole> {
         if (!manualOverrideId.isNullOrBlank()) {
+            if (manualOverrideId != LilyPreferences.BUILTIN_BRAIN_ID &&
+                (!liteRtAdapter.isReady() || liteRtAdapter.id != manualOverrideId)
+            ) {
+                loadModel(manualOverrideId, preferGpu = false)
+            }
             return manualOverrideId to ModelSlotRole.CHAT
-        }
-        if (!prefs.autoModelRoutingEnabled) {
-            return prefs.activeBrainId to ModelSlotRole.CHAT
         }
         val lower = prompt.lowercase()
         val role = when {
@@ -98,14 +102,22 @@ class BrainRouter(
         }
 
         val slot = modelSlotRepo.getSlot(role)
-        val candidateId = slot?.assignedModelId?.takeIf { it.isNotBlank() } ?: prefs.activeBrainId
+        val slotAssigned = slot?.assignedModelId?.takeIf { it.isNotBlank() }
+        val candidateId = when {
+            !prefs.autoModelRoutingEnabled -> prefs.activeBrainId
+            slot == null -> prefs.activeBrainId
+            !slot.isPinned && slotAssigned == LilyPreferences.BUILTIN_BRAIN_ID &&
+                prefs.activeBrainId != LilyPreferences.BUILTIN_BRAIN_ID -> prefs.activeBrainId
+            slotAssigned != null -> slotAssigned
+            else -> prefs.activeBrainId
+        }
         if (candidateId == LilyPreferences.BUILTIN_BRAIN_ID) {
             return LilyPreferences.BUILTIN_BRAIN_ID to role
         }
         val candidateModel = modelRegistry.getById(candidateId)
         if (candidateModel != null && candidateModel.compatibilityStatus == CompatibilityStatus.COMPATIBLE.name) {
             if (!liteRtAdapter.isReady() || liteRtAdapter.id != candidateModel.id) {
-                loadModel(candidateModel.id, candidateModel.supportsGpu)
+                loadModel(candidateModel.id, preferGpu = false)
             }
             if (liteRtAdapter.isReady() && liteRtAdapter.id == candidateModel.id) {
                 return candidateModel.id to role
@@ -173,6 +185,7 @@ class BrainRouter(
         if (modelId == LilyPreferences.BUILTIN_BRAIN_ID) {
             modelRegistry.activatePrimary(LilyPreferences.BUILTIN_BRAIN_ID)
             prefsRepo.setActiveBrainId(LilyPreferences.BUILTIN_BRAIN_ID)
+            modelSlotRepo.syncPrimaryBrainToUnpinnedSlots(LilyPreferences.BUILTIN_BRAIN_ID)
             diagnostics.log("BRAIN_ENGINE", HealthState.HEALTHY, "Primary brain set to Built-in Hybrid Brain.")
             return Result.success(Unit)
         }
@@ -181,7 +194,7 @@ class BrainRouter(
             ?: return Result.failure(IllegalArgumentException("Model not found."))
 
         if (!model.isLoaded || !liteRtAdapter.isReady() || liteRtAdapter.id != model.id) {
-            val loaded = loadModel(model.id, preferGpu = model.supportsGpu)
+            val loaded = loadModel(model.id, preferGpu = false)
             if (loaded.isFailure) {
                 return Result.failure(loaded.exceptionOrNull() ?: IllegalStateException("Load failed"))
             }
@@ -189,6 +202,7 @@ class BrainRouter(
 
         modelRegistry.activatePrimary(model.id)
         prefsRepo.setActiveBrainId(model.id)
+        modelSlotRepo.syncPrimaryBrainToUnpinnedSlots(model.id)
         diagnostics.log("BRAIN_ENGINE", HealthState.HEALTHY, "Activated ${model.displayName} as primary brain.")
         return Result.success(Unit)
     }
@@ -196,7 +210,7 @@ class BrainRouter(
     suspend fun runModelBenchmark(modelId: String): Result<Pair<Float, Long>> {
         val model = modelRegistry.getById(modelId) ?: return Result.failure(IllegalArgumentException("Model not found."))
         if (modelId != LilyPreferences.BUILTIN_BRAIN_ID && (!liteRtAdapter.isReady() || liteRtAdapter.id != modelId)) {
-            val load = loadModel(modelId, model.supportsGpu)
+            val load = loadModel(modelId, preferGpu = false)
             if (load.isFailure) return Result.failure(load.exceptionOrNull() ?: IllegalStateException("Load failed"))
         }
 
@@ -228,9 +242,8 @@ class BrainRouter(
 
     suspend fun runAbCompare(prompt: String, modelIdA: String, modelIdB: String, prefs: LilyPreferences): AbCompareResult {
         suspend fun runSingle(id: String): Triple<String, Long, Float?> {
-            val model = modelRegistry.getById(id)
             if (id != LilyPreferences.BUILTIN_BRAIN_ID && (!liteRtAdapter.isReady() || liteRtAdapter.id != id)) {
-                loadModel(id, model?.supportsGpu ?: false)
+                loadModel(id, preferGpu = false)
             }
             val req = BrainRequest(
                 userInput = prompt,
@@ -270,6 +283,7 @@ class BrainRouter(
             runCatching { File(model.localPath).delete() }
         }
         val wasPrimary = model.isPrimary
+        modelSlotRepo.clearRemovedModelFromSlots(model.id)
         modelRegistry.removeModel(model.id)
         if (wasPrimary) {
             prefsRepo.setActiveBrainId(LilyPreferences.BUILTIN_BRAIN_ID)

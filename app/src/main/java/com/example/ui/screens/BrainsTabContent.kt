@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,9 +61,9 @@ import com.example.core.repository.ModelSlotRepository
 import com.example.ui.DeviceResourceSnapshot
 import com.example.ui.ModelDownloadUiState
 import com.example.ui.theme.AmberSecondary
+import com.example.ui.theme.CalmBluePrimary
+import com.example.ui.theme.CalmCalmMintSuccess
 import com.example.ui.theme.CoralError
-import com.example.ui.theme.MintSuccess
-import com.example.ui.theme.SageTealPrimary
 import java.util.Locale
 
 @Composable
@@ -111,13 +112,13 @@ fun BrainsTabContent(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
-                        text = "Load Model from Device",
+                        text = "Load Model from Phone Storage",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Pick a .litertlm model from Downloads or device storage to run offline, or pick a .gguf file to inspect its architecture cleanly.",
+                        text = "Pick any .litertlm model from your phone's Downloads or internal storage to run offline, or pick a .gguf file to inspect cleanly.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
@@ -130,7 +131,7 @@ fun BrainsTabContent(
                     ) {
                         Icon(Icons.Rounded.FolderOpen, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Load Model from Device Storage")
+                        Text("Load Model from Phone Storage")
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
@@ -145,7 +146,7 @@ fun BrainsTabContent(
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = "Automatically initializes .litertlm into RAM/GPU once copied.",
+                                text = "Automatically loads .litertlm safely on CPU and sets it as your active brain.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
@@ -198,7 +199,7 @@ fun BrainsTabContent(
                     Text(
                         text = "RAM: ${resources.availableRamMb}/${resources.totalRamMb} MB · Storage: ${resources.freeStorageGb} GB free · Battery: ${resources.governor.batteryPercent}% · Thermal: ${resources.thermalStatusLabel}",
                         style = MaterialTheme.typography.labelMedium,
-                        color = SageTealPrimary
+                        color = CalmBluePrimary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(
@@ -329,6 +330,8 @@ fun BrainsTabContent(
 
         item {
             val sampling = prefs.sampling
+            var tempDrag by remember(sampling.temperature) { mutableFloatStateOf(sampling.temperature) }
+            var topPDrag by remember(sampling.topP) { mutableFloatStateOf(sampling.topP) }
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 modifier = Modifier.fillMaxWidth()
@@ -336,16 +339,18 @@ fun BrainsTabContent(
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("Sampling Controls", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Temperature: ${"%.2f".format(sampling.temperature)}", style = MaterialTheme.typography.labelMedium)
+                    Text("Temperature: ${"%.2f".format(tempDrag)}", style = MaterialTheme.typography.labelMedium)
                     Slider(
-                        value = sampling.temperature,
-                        onValueChange = { onUpdateSampling(sampling.copy(temperature = it)) },
+                        value = tempDrag,
+                        onValueChange = { tempDrag = it },
+                        onValueChangeFinished = { onUpdateSampling(sampling.copy(temperature = tempDrag)) },
                         valueRange = 0.0f..1.3f
                     )
-                    Text("Top-K: ${sampling.topK}  •  Top-P: ${"%.2f".format(sampling.topP)}", style = MaterialTheme.typography.labelMedium)
+                    Text("Top-K: ${sampling.topK}  •  Top-P: ${"%.2f".format(topPDrag)}", style = MaterialTheme.typography.labelMedium)
                     Slider(
-                        value = sampling.topP,
-                        onValueChange = { onUpdateSampling(sampling.copy(topP = it)) },
+                        value = topPDrag,
+                        onValueChange = { topPDrag = it },
+                        onValueChangeFinished = { onUpdateSampling(sampling.copy(topP = topPDrag)) },
                         valueRange = 0.2f..1.0f
                     )
                 }

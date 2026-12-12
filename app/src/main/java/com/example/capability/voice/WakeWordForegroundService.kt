@@ -223,6 +223,7 @@ class WakeWordForegroundService : Service() {
         minBuf: Int,
         rmsThreshold: Double
     ): Boolean {
+        if (WakeWordEventBus.isVoiceSessionActive) return false
         val recorder = try {
             AudioRecord(
                 MediaRecorder.AudioSource.VOICE_RECOGNITION,
@@ -242,12 +243,13 @@ class WakeWordForegroundService : Service() {
 
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
             runCatching { recorder.release() }
-            delay(500L)
+            delay(400L)
             return false
         }
 
-        val buffer = ShortArray(minBuf / 2)
+        val buffer = ShortArray((minBuf / 2).coerceAtLeast(512))
         var consecutiveActiveFrames = 0
+        var consecutiveErrors = 0
         var started = false
         try {
             recorder.startRecording()
@@ -255,6 +257,7 @@ class WakeWordForegroundService : Service() {
             while (serviceScope.isActive && !WakeWordEventBus.isVoiceSessionActive) {
                 val read = recorder.read(buffer, 0, buffer.size)
                 if (read > 0) {
+                    consecutiveErrors = 0
                     var sumSq = 0.0
                     for (i in 0 until read) {
                         val s = buffer[i].toDouble()
@@ -270,12 +273,14 @@ class WakeWordForegroundService : Service() {
                         consecutiveActiveFrames = 0
                     }
                 } else if (read < 0) {
-                    delay(120L)
+                    consecutiveErrors++
+                    if (consecutiveErrors >= 10) return false
+                    delay(100L)
                 }
-                delay(40L)
+                delay(25L)
             }
             return false
-        } catch (t: Throwable) {
+        } catch (_: Throwable) {
             return false
         } finally {
             runCatching {

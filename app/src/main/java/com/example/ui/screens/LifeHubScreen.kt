@@ -49,9 +49,9 @@ import com.example.core.data.db.JournalEntryEntity
 import com.example.core.data.db.PodItemEntity
 import com.example.core.data.db.TodoItemEntity
 import com.example.ui.theme.AmberSecondary
+import com.example.ui.theme.CalmBluePrimary
+import com.example.ui.theme.CalmMintSuccess
 import com.example.ui.theme.CoralError
-import com.example.ui.theme.MintSuccess
-import com.example.ui.theme.SageTealPrimary
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -248,7 +248,7 @@ private fun JournalAndHabitsTab(
                         Text(
                             text = "Streak: ${habit.streakCount}d · Best: ${habit.bestStreak}d",
                             style = MaterialTheme.typography.labelMedium,
-                            color = SageTealPrimary
+                            color = CalmBluePrimary
                         )
                     }
                     Button(onClick = { onCompleteHabitToday(habit.id) }) {
@@ -457,7 +457,7 @@ private fun PodStudioTab(
                             items.size, totalRevCents / 100.0, totalExpCents / 100.0, netDollars
                         ),
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (netDollars >= 0) MintSuccess else CoralError
+                        color = if (netDollars >= 0) CalmMintSuccess else CoralError
                     )
                 }
             }

@@ -92,8 +92,8 @@ import com.example.core.model.MessageRole
 import com.example.core.model.PersonaPreset
 import com.example.core.orchestrator.OrchestratorLiveState
 import com.example.ui.theme.AmberSecondary
-import com.example.ui.theme.MintSuccess
-import com.example.ui.theme.SageTealPrimary
+import com.example.ui.theme.CalmBluePrimary
+import com.example.ui.theme.CalmCalmMintSuccess
 import java.util.Locale
 
 @Composable
@@ -232,6 +232,16 @@ fun CompanionScreen(
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
+                            onClick = onLoadModelFromDevice,
+                            modifier = Modifier.testTag("header_load_model_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FolderOpen,
+                                contentDescription = "Load model from phone storage",
+                                tint = CalmBluePrimary
+                            )
+                        }
+                        IconButton(
                             onClick = onAnalyzeClipboard,
                             modifier = Modifier.testTag("clipboard_analyze_button")
                         ) {
@@ -255,7 +265,7 @@ fun CompanionScreen(
                             onClick = onOpenVoice,
                             colors = IconButtonDefaults.filledIconButtonColors(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = SageTealPrimary
+                                contentColor = CalmBluePrimary
                             ),
                             modifier = Modifier
                                 .size(48.dp)
@@ -315,7 +325,7 @@ fun CompanionScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Memory,
                                     contentDescription = null,
-                                    tint = SageTealPrimary,
+                                    tint = CalmBluePrimary,
                                     modifier = Modifier.size(16.dp)
                                 )
                             },
@@ -717,7 +727,7 @@ private fun FocusTimerChip(
             Icon(
                 imageVector = Icons.Rounded.Timer,
                 contentDescription = null,
-                tint = if (focusTimer.isActive) AmberSecondary else SageTealPrimary,
+                tint = if (focusTimer.isActive) AmberSecondary else CalmBluePrimary,
                 modifier = Modifier.size(16.dp)
             )
         },
@@ -747,7 +757,7 @@ private fun ZeroStateCompanionView(
             modifier = Modifier
                 .size(104.dp)
                 .clip(CircleShape)
-                .border(1.5.dp, SageTealPrimary.copy(alpha = 0.45f), CircleShape)
+                .border(1.5.dp, CalmBluePrimary.copy(alpha = 0.45f), CircleShape)
         )
         Spacer(modifier = Modifier.height(14.dp))
         Text(
@@ -757,7 +767,7 @@ private fun ZeroStateCompanionView(
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Independent, model-agnostic Android companion. Launch apps, calculate instantly, focus with Pomodoro, recall notes offline, or load a local .litertlm brain from your device.",
+            text = "Independent, model-agnostic Android companion. Chat naturally offline, launch apps, calculate instantly, or load a local .litertlm brain from your phone's storage.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -784,7 +794,7 @@ private fun ZeroStateCompanionView(
         ) {
             Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Load Model from Device")
+            Text("Load Model from Phone Storage")
         }
         Spacer(modifier = Modifier.height(4.dp))
         TextButton(onClick = onOpenBrains) {

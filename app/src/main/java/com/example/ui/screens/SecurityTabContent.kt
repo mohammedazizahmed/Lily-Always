@@ -42,9 +42,9 @@ import androidx.compose.ui.unit.dp
 import com.example.core.data.db.AuditLogEntity
 import com.example.core.model.LilyPreferences
 import com.example.ui.theme.AmberSecondary
+import com.example.ui.theme.CalmBluePrimary
+import com.example.ui.theme.CalmMintSuccess
 import com.example.ui.theme.CoralError
-import com.example.ui.theme.MintSuccess
-import com.example.ui.theme.SageTealPrimary
 
 @Composable
 fun SecurityTabContent(
@@ -70,7 +70,7 @@ fun SecurityTabContent(
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Shield, contentDescription = null, tint = SageTealPrimary)
+                        Icon(Icons.Rounded.Shield, contentDescription = null, tint = CalmBluePrimary)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Zero-Trust Privacy & Biometrics", style = MaterialTheme.typography.titleMedium)
                     }
@@ -155,7 +155,7 @@ fun SecurityTabContent(
         items(auditLogs.take(40), key = { it.id }) { log ->
             val outcomeColor = when (log.outcome) {
                 "BLOCKED" -> CoralError
-                "ALLOWED" -> MintSuccess
+                "ALLOWED" -> CalmMintSuccess
                 else -> AmberSecondary
             }
             Card(

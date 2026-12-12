@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
-import android.content.pm.ResolveInfo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -72,24 +71,42 @@ class ExampleRobolectricTest {
         // Register YouTube in ShadowPackageManager
         val shadowPm = shadowOf(context.packageManager)
         val ytPackage = "com.google.android.youtube"
-        val launchIntent = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-            setPackage(ytPackage)
-            setClassName(ytPackage, "com.google.android.youtube.HomeActivity")
-        }
-        val resolveInfo = ResolveInfo().apply {
+        val ytActivityName = "com.google.android.youtube.HomeActivity"
+        val resolveInfo = android.content.pm.ResolveInfo().apply {
+            nonLocalizedLabel = "YouTube"
             activityInfo = ActivityInfo().apply {
                 packageName = ytPackage
-                name = "com.google.android.youtube.HomeActivity"
-                applicationInfo = ApplicationInfo().apply { packageName = ytPackage }
+                name = ytActivityName
+                nonLocalizedLabel = "YouTube"
+                exported = true
+                applicationInfo = ApplicationInfo().apply {
+                    packageName = ytPackage
+                    nonLocalizedLabel = "YouTube"
+                }
             }
         }
-        shadowPm.addResolveInfoForIntent(launchIntent, resolveInfo)
-        val queryIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        shadowPm.addResolveInfoForIntent(queryIntent, resolveInfo)
+        @Suppress("DEPRECATION")
+        run {
+            shadowPm.addResolveInfoForIntent(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(ytPackage),
+                resolveInfo
+            )
+            shadowPm.addResolveInfoForIntent(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClassName(ytPackage, ytActivityName),
+                resolveInfo
+            )
+            shadowPm.addResolveInfoForIntent(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(ytPackage).setClassName(ytPackage, ytActivityName),
+                resolveInfo
+            )
+            shadowPm.addResolveInfoForIntent(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
+                resolveInfo
+            )
+        }
 
         val successResult = executor.launchApp("YouTube")
-        assertTrue(successResult.succeeded)
+        assertTrue(successResult.summary, successResult.succeeded)
         assertEquals(ytPackage, successResult.resolvedPackage)
     }
 }

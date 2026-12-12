@@ -159,8 +159,19 @@ class ModelFileManager(private val context: Context) {
             }
 
             // Fallback: sniff magic bytes ("GGUF") when picker URI hides extension
-            if (format == null && looksLikeGguf(uri)) {
-                format = ModelFormat.GGUF
+            if (format == null) {
+                val sniffedHeader = readUriHeader(uri, 64)
+                if (sniffedHeader != null) {
+                    if (isGgufMagic(sniffedHeader)) {
+                        format = ModelFormat.GGUF
+                    } else if (looksLikeBrokenTextPayload(sniffedHeader)) {
+                        return@withContext Result.failure(
+                            IllegalArgumentException("\"$fileName\" is an HTML/text file, not a binary AI model.")
+                        )
+                    } else if (lower.endsWith(".litertlm") || fileName.contains("litert", ignoreCase = true)) {
+                        format = ModelFormat.LITERT_LM
+                    }
+                }
             }
 
             if (format == null) {
@@ -228,6 +239,18 @@ class ModelFileManager(private val context: Context) {
                 }
 
                 ModelFormat.LITERT_LM -> {
+                    val headerPreview = readUriHeader(uri, 64)
+                    if (headerPreview != null && isGgufMagic(headerPreview)) {
+                        return@withContext Result.failure(
+                            IllegalArgumentException("This file starts with GGUF bytes even though it is named \"$fileName\". Rename or select a .litertlm bundle.")
+                        )
+                    }
+                    if (headerPreview != null && looksLikeBrokenTextPayload(headerPreview)) {
+                        return@withContext Result.failure(
+                            IllegalArgumentException("\"$fileName\" contains an HTML/text error page instead of a .litertlm model.")
+                        )
+                    }
+
                     val freeSpace = runCatching { modelsDirectory().usableSpace }.getOrDefault(Long.MAX_VALUE)
                     if (reportedSize > 0L && reportedSize + 32_000_000L > freeSpace) {
                         val needMb = reportedSize / (1024 * 1024)
@@ -242,7 +265,7 @@ class ModelFileManager(private val context: Context) {
                     destFile = target
                     context.contentResolver.openInputStream(uri)?.use { input ->
                         FileOutputStream(target).use { output ->
-                            val buffer = ByteArray(128 * 1024)
+                            val buffer = ByteArray(256 * 1024)
                             var copied = 0L
                             var lastEmit = 0L
                             while (true) {
@@ -263,10 +286,10 @@ class ModelFileManager(private val context: Context) {
                     )
 
                     val sizeBytes = target.length()
-                    if (sizeBytes < 1024L) {
+                    if (sizeBytes < 16_384L) {
                         target.delete()
                         return@withContext Result.failure(
-                            IllegalStateException("Selected file is empty or too small ($sizeBytes bytes).")
+                            IllegalStateException("Selected file is incomplete or too small ($sizeBytes bytes).")
                         )
                     }
 
@@ -298,18 +321,30 @@ class ModelFileManager(private val context: Context) {
         }
     }
 
-    private fun looksLikeGguf(uri: Uri): Boolean {
+    private fun readUriHeader(uri: Uri, maxBytes: Int): ByteArray? {
         return runCatching {
             context.contentResolver.openInputStream(uri)?.use { stream ->
-                val header = ByteArray(4)
+                val header = ByteArray(maxBytes)
                 val read = stream.read(header)
-                read == 4 &&
-                    header[0] == 'G'.code.toByte() &&
-                    header[1] == 'G'.code.toByte() &&
-                    header[2] == 'U'.code.toByte() &&
-                    header[3] == 'F'.code.toByte()
-            } ?: false
-        }.getOrDefault(false)
+                if (read > 0) header.copyOf(read) else null
+            }
+        }.getOrNull()
+    }
+
+    private fun isGgufMagic(header: ByteArray): Boolean {
+        return header.size >= 4 &&
+            header[0] == 'G'.code.toByte() &&
+            header[1] == 'G'.code.toByte() &&
+            header[2] == 'U'.code.toByte() &&
+            header[3] == 'F'.code.toByte()
+    }
+
+    private fun looksLikeBrokenTextPayload(header: ByteArray): Boolean {
+        val text = String(header, Charsets.UTF_8).trimStart().lowercase()
+        return text.startsWith("<!doctype") ||
+            text.startsWith("<html") ||
+            text.startsWith("{\"error") ||
+            text.startsWith("entry not found")
     }
 
     private fun resolveFileMetadata(uri: Uri): Pair<String?, Long> {

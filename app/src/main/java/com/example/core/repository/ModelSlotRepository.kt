@@ -46,6 +46,33 @@ class ModelSlotRepository(private val dao: ModelSlotDao) {
 
     suspend fun getAllSnapshot(): List<ModelSlotConfigEntity> = dao.getAllSnapshot()
 
+    suspend fun syncPrimaryBrainToUnpinnedSlots(primaryModelId: String) {
+        seedDefaultsIfEmpty()
+        val inferenceRoles = setOf(
+            ModelSlotRole.CHAT.name,
+            ModelSlotRole.REASONING.name,
+            ModelSlotRole.CODING.name,
+            ModelSlotRole.TRANSLATION.name
+        )
+        val current = dao.getAllSnapshot()
+        for (slot in current) {
+            if (!slot.isPinned && slot.slotRole in inferenceRoles) {
+                dao.upsert(slot.copy(assignedModelId = primaryModelId))
+            }
+        }
+    }
+
+    suspend fun clearRemovedModelFromSlots(removedModelId: String) {
+        val current = dao.getAllSnapshot()
+        for (slot in current) {
+            val newAssigned = if (slot.assignedModelId == removedModelId) LilyPreferences.BUILTIN_BRAIN_ID else slot.assignedModelId
+            val newFallback = if (slot.fallbackModelId == removedModelId) LilyPreferences.BUILTIN_BRAIN_ID else slot.fallbackModelId
+            if (newAssigned != slot.assignedModelId || newFallback != slot.fallbackModelId) {
+                dao.upsert(slot.copy(assignedModelId = newAssigned, fallbackModelId = newFallback))
+            }
+        }
+    }
+
     suspend fun applySmartCombo(comboId: String, registeredModels: List<RegisteredModelEntity>): String {
         val compatibleLocal = registeredModels
             .filter { it.id != LilyPreferences.BUILTIN_BRAIN_ID && it.compatibilityStatus == CompatibilityStatus.COMPATIBLE.name }

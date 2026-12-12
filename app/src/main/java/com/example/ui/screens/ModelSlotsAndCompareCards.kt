@@ -58,8 +58,8 @@ import com.example.core.model.ModelSlotRole
 import com.example.core.repository.ModelSlotRepository
 import com.example.ui.DeviceResourceSnapshot
 import com.example.ui.theme.AmberSecondary
-import com.example.ui.theme.MintSuccess
-import com.example.ui.theme.SageTealPrimary
+import com.example.ui.theme.CalmBluePrimary
+import com.example.ui.theme.CalmMintSuccess
 import java.util.Locale
 
 @Composable
@@ -90,7 +90,7 @@ fun RamBudgetAndProfilesCard(
             Text(
                 text = "Active Brain Est. Footprint: ~${estimatedModelRamMb} MB · System Used: ${usedDeviceRam}/${totalRam} MB",
                 style = MaterialTheme.typography.labelMedium,
-                color = SageTealPrimary
+                color = CalmBluePrimary
             )
             Spacer(modifier = Modifier.height(6.dp))
             LinearProgressIndicator(
@@ -284,7 +284,7 @@ fun PurposeModelSlotsCard(
                                     Icon(
                                         Icons.Rounded.PushPin,
                                         contentDescription = "Pinned",
-                                        tint = MintSuccess,
+                                        tint = CalmMintSuccess,
                                         modifier = Modifier.size(14.dp)
                                     )
                                 }

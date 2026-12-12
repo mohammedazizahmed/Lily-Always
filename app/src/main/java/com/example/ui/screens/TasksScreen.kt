@@ -61,9 +61,9 @@ import com.example.core.model.AutonomyLevel
 import com.example.core.model.TaskState
 import com.example.core.orchestrator.GoalPlanEngine
 import com.example.ui.theme.AmberSecondary
+import com.example.ui.theme.CalmBluePrimary
+import com.example.ui.theme.CalmCalmMintSuccess
 import com.example.ui.theme.CoralError
-import com.example.ui.theme.MintSuccess
-import com.example.ui.theme.SageTealPrimary
 
 @Composable
 fun TasksScreen(
@@ -183,7 +183,7 @@ fun TasksScreen(
                     Text(
                         text = "Stats: $completedCount completed · $failedCount failed · ${successRate}% reliability",
                         style = MaterialTheme.typography.labelMedium,
-                        color = SageTealPrimary
+                        color = CalmBluePrimary
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
