@@ -11,9 +11,14 @@ val CalmSlateOutline = Color(0xFF324A68)
 val CalmSlateOutlineSubtle = Color(0xFF22344D)
 
 val CalmBluePrimary = Color(0xFF70B8FF)
+val SageTealPrimary = CalmBluePrimary
 val CalmBlueDeep = Color(0xFF153760)
 val CalmBlueOnPrimary = Color(0xFF061E38)
+
 val CalmMintSuccess = Color(0xFF5EE0C5)
+val MintSuccess = CalmMintSuccess
+val CalmCalmMintSuccess = CalmMintSuccess
+
 val AmberSecondary = Color(0xFFF5B759)
 val AmberContainer = Color(0xFF3A2A10)
 val CoralError = Color(0xFFF07188)

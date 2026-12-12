@@ -1,8 +1,10 @@
 package com.example
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -43,6 +45,13 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -65,6 +74,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.app.ActivityCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -107,9 +117,64 @@ class MainActivity : FragmentActivity() {
     private val soleDeveloperSignature = com.example.core.model.DeveloperProvenance.SOLE_DEVELOPER_SIGNATURE
     private var currentIntentState by mutableStateOf<Intent?>(null)
 
-    private companion object {
-        @Suppress("unused")
-        private const val DEVELOPER_PROOF = "Mohammed Aziz Ahmed · https://www.facebook.com/share/1FHKEHN6wb/"
+    private var pendingMicAction: (() -> Unit)? = null
+    private var pendingNotificationAction: (() -> Unit)? = null
+    private var pendingModelPickerCallback: ((Uri) -> Unit)? = null
+
+    fun launchDeviceModelPicker(onUri: (Uri) -> Unit) {
+        pendingModelPickerCallback = onUri
+        runCatching {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "*/*"
+            }
+            startActivityForResult(intent, 103)
+        }
+    }
+
+    fun runWithMicPermission(context: Context, snackbarHostState: SnackbarHostState, scope: kotlinx.coroutines.CoroutineScope, action: () -> Unit) {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            action()
+        } else {
+            pendingMicAction = action
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
+        }
+    }
+
+    fun ensureNotificationPermissionIfNeeded(context: Context, then: (() -> Unit)? = null) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                pendingNotificationAction = then
+                ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 102)
+                return
+            }
+        }
+        then?.invoke()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 101) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            if (granted) {
+                pendingMicAction?.invoke()
+            }
+            pendingMicAction = null
+        } else if (requestCode == 102) {
+            pendingNotificationAction?.invoke()
+            pendingNotificationAction = null
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 103 && resultCode == RESULT_OK) {
+            data?.data?.let { uri ->
+                pendingModelPickerCallback?.invoke(uri)
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -141,6 +206,18 @@ class MainActivity : FragmentActivity() {
     }
 }
 
+fun isRouteSelected(
+    destination: androidx.navigation.NavDestination?,
+    route: Any
+): Boolean = when (route) {
+    is CompanionRoute -> destination?.hasRoute<CompanionRoute>() == true
+    is TasksRoute -> destination?.hasRoute<TasksRoute>() == true
+    is LifeRoute -> destination?.hasRoute<LifeRoute>() == true
+    is MemoryRoute -> destination?.hasRoute<MemoryRoute>() == true
+    is SystemRoute -> destination?.hasRoute<SystemRoute>() == true
+    else -> false
+}
+
 @Composable
 fun LilyAppRoot(
     launchedFromWakeWord: Boolean = false,
@@ -149,6 +226,7 @@ fun LilyAppRoot(
 ) {
     val context = LocalContext.current
     val fragmentActivity = context as? FragmentActivity
+    val mainActivity = context as? MainActivity
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -185,59 +263,28 @@ fun LilyAppRoot(
     val pendingSharedText by viewModel.pendingSharedText.collectAsStateWithLifecycle()
     val autoLoadOnDeviceImport by viewModel.autoLoadOnDeviceImport.collectAsStateWithLifecycle()
 
-    var pendingVoiceAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var pendingNotificationAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-
-    val micPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) pendingVoiceAction?.invoke()
-        else scope.launch {
-            snackbarHostState.showSnackbar("Microphone permission is needed for Voice Chat and Wake-Word.")
-        }
-        pendingVoiceAction = null
-    }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { _ ->
-        pendingNotificationAction?.invoke()
-        pendingNotificationAction = null
-    }
-
-    val safModelPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri -> uri?.let { viewModel.importModelUri(it) } }
-
     fun launchDeviceModelPicker() {
-        runCatching {
-            safModelPickerLauncher.launch(arrayOf("*/*"))
-        }.onFailure { err ->
-            scope.launch {
-                snackbarHostState.showSnackbar("File picker unavailable: ${err.message ?: "Error"}")
+        if (mainActivity != null) {
+            mainActivity.launchDeviceModelPicker { uri ->
+                viewModel.importModelUri(uri)
             }
+        } else {
+            scope.launch { snackbarHostState.showSnackbar("File picker unavailable.") }
         }
     }
 
     fun runWithMicPermission(action: () -> Unit) {
-        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        if (granted) action()
-        else {
-            pendingVoiceAction = action
-            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        if (mainActivity != null) {
+            mainActivity.runWithMicPermission(context, snackbarHostState, scope, action)
+        } else {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (granted) action()
+            else scope.launch { snackbarHostState.showSnackbar("Microphone permission required.") }
         }
     }
 
     fun ensureNotificationPermissionIfNeeded(then: (() -> Unit)? = null) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
-                pendingNotificationAction = then
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                return
-            }
-        }
-        then?.invoke()
+        mainActivity?.ensureNotificationPermissionIfNeeded(context, then)
     }
 
     fun requestUnlock(isVault: Boolean) {
@@ -350,56 +397,58 @@ fun LilyAppRoot(
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val useNavRail = maxWidth >= 600.dp
 
-                    Scaffold(
-                        contentWindowInsets = WindowInsets.safeDrawing,
-                        snackbarHost = { SnackbarHost(snackbarHostState) },
-                        bottomBar = {
-                            if (!useNavRail) {
-                                NavigationBar {
-                                    navItems.forEach { item ->
-                                        val selected = isRouteSelected(currentDestination, item.route)
-                                        NavigationBarItem(
-                                            selected = selected,
-                                            onClick = { navigateTo(item.route) },
-                                            icon = {
-                                                Icon(
-                                                    imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                                    contentDescription = item.label
-                                                )
-                                            },
-                                            label = { Text(item.label) },
-                                            modifier = Modifier.testTag(item.tag)
-                                        )
-                                    }
-                                }
+                val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+                val scope = rememberCoroutineScope()
+
+                ModalNavigationDrawer(
+                    drawerState = drawerState,
+                    drawerContent = {
+                        ModalDrawerSheet {
+                            Spacer(modifier = Modifier.height(24.dp))
+                            Row(
+                                modifier = Modifier.padding(horizontal = 24.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = CalmBluePrimary,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = "Lily Assistant",
+                                    style = MaterialTheme.typography.titleLarge
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                            HorizontalDivider()
+                            Spacer(modifier = Modifier.height(8.dp))
+                            navItems.forEach { item ->
+                                val selected = isRouteSelected(currentDestination, item.route)
+                                NavigationDrawerItem(
+                                    icon = { Icon(imageVector = if (selected) item.selectedIcon else item.unselectedIcon, contentDescription = null) },
+                                    label = { Text(item.label) },
+                                    selected = selected,
+                                    onClick = {
+                                        scope.launch { drawerState.close() }
+                                        navigateTo(item.route)
+                                    },
+                                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                                )
                             }
                         }
+                    }
+                ) {
+                    Scaffold(
+                        contentWindowInsets = WindowInsets.safeDrawing,
+                        snackbarHost = { SnackbarHost(snackbarHostState) }
                     ) { innerPadding ->
-                        Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-                            if (useNavRail) {
-                                NavigationRail {
-                                    navItems.forEach { item ->
-                                        val selected = isRouteSelected(currentDestination, item.route)
-                                        NavigationRailItem(
-                                            selected = selected,
-                                            onClick = { navigateTo(item.route) },
-                                            icon = {
-                                                Icon(
-                                                    imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
-                                                    contentDescription = item.label
-                                                )
-                                            },
-                                            label = { Text(item.label) },
-                                            modifier = Modifier.testTag(item.tag)
-                                        )
-                                    }
-                                }
-                            }
-
+                        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
                             NavHost(
                                 navController = navController,
                                 startDestination = CompanionRoute,
-                                modifier = Modifier.weight(1f).fillMaxSize()
+                                modifier = Modifier.fillMaxSize()
                             ) {
                                 composable<CompanionRoute> {
                                     CompanionScreen(
@@ -434,7 +483,8 @@ fun LilyAppRoot(
                                         onOpenVoice = { runWithMicPermission { viewModel.openVoiceSession() } },
                                         onLoadModelFromDevice = { launchDeviceModelPicker() },
                                         onOpenBrainsTab = { navigateTo(SystemRoute) },
-                                        onClearChat = { viewModel.clearConversation() }
+                                        onClearChat = { viewModel.clearConversation() },
+                                        onOpenDrawer = { scope.launch { drawerState.open() } }
                                     )
                                 }
 
@@ -639,10 +689,10 @@ fun LilyAppRoot(
             }
         }
     }
-    }
+}
 }
 
-private fun isRouteSelected(
+fun isRouteSelected(
     destination: androidx.navigation.NavDestination?,
     route: Any
 ): Boolean = when (route) {

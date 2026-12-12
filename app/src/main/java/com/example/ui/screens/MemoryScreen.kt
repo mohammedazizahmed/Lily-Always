@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.*
+
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column

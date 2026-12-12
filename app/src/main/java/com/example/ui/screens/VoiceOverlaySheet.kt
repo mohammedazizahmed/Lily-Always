@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.*
+
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.*
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -30,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPasteSearch
@@ -41,6 +44,8 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -93,7 +98,7 @@ import com.example.core.model.PersonaPreset
 import com.example.core.orchestrator.OrchestratorLiveState
 import com.example.ui.theme.AmberSecondary
 import com.example.ui.theme.CalmBluePrimary
-import com.example.ui.theme.CalmCalmMintSuccess
+import com.example.ui.theme.MintSuccess
 import java.util.Locale
 
 @Composable
@@ -127,11 +132,13 @@ fun CompanionScreen(
     onLoadModelFromDevice: () -> Unit,
     onOpenBrainsTab: () -> Unit,
     onClearChat: () -> Unit,
+    onOpenDrawer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var inputText by rememberSaveable { mutableStateOf("") }
     var personaMenuOpen by remember { mutableStateOf(false) }
     var modelMenuOpen by remember { mutableStateOf(false) }
+    var plusMenuOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     val activePersona = remember(personas, activePersonaId) {
@@ -158,258 +165,85 @@ fun CompanionScreen(
             .fillMaxSize()
             .imePadding()
     ) {
-        // Header bar with active brain, persona switcher, focus timer & voice
+        // Minimalist ChatGPT-style Header bar
         Surface(
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 2.dp
+            color = MaterialTheme.colorScheme.background,
+            tonalElevation = 0.dp
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                // Left: Navigation drawer menu button
+                IconButton(
+                    onClick = onOpenDrawer,
+                    modifier = Modifier.testTag("header_menu_button")
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "Lily",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier
-                                    .clickable(onClick = onOpenBrainsTab)
-                                    .testTag("active_brain_pill")
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(7.dp)
-                                            .clip(CircleShape)
-                                            .background(MintSuccess)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = activeBrain?.displayName ?: "Built-in Hybrid",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            if (offlineLockdown) {
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Icon(
-                                    imageVector = Icons.Rounded.Lock,
-                                    contentDescription = "Offline lockdown enabled",
-                                    tint = MintSuccess,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
+                    Icon(
+                        imageVector = Icons.Rounded.Menu,
+                        contentDescription = "Open navigation menu",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                // Center: Active model / status pill
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier
+                        .clickable(onClick = onOpenBrainsTab)
+                        .testTag("active_brain_pill")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(MintSuccess)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = buildString {
-                                append("${activePersona.name} · ${autonomyLevel.label}")
-                                if (wakeWordRunning) append(" · Wake on")
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = activeBrain?.displayName ?: "Lily · Built-in",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = onLoadModelFromDevice,
-                            modifier = Modifier.testTag("header_load_model_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.FolderOpen,
-                                contentDescription = "Load model from phone storage",
-                                tint = CalmBluePrimary
-                            )
-                        }
-                        IconButton(
-                            onClick = onAnalyzeClipboard,
-                            modifier = Modifier.testTag("clipboard_analyze_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ContentPasteSearch,
-                                contentDescription = "Clean and summarize clipboard"
-                            )
-                        }
-                        if (messages.isNotEmpty()) {
-                            IconButton(
-                                onClick = onClearChat,
-                                modifier = Modifier.testTag("clear_chat_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Clear conversation"
-                                )
-                            }
-                        }
-                        FilledIconButton(
-                            onClick = onOpenVoice,
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = CalmBluePrimary
-                            ),
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("open_voice_button")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.GraphicEq,
-                                contentDescription = "Open voice conversation"
-                            )
-                        }
-                    }
                 }
 
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box {
-                        AssistChip(
-                            onClick = { personaMenuOpen = true },
-                            label = { Text("Persona: ${activePersona.name}", maxLines = 1) },
-                            modifier = Modifier.testTag("persona_selector_chip")
-                        )
-                        DropdownMenu(
-                            expanded = personaMenuOpen,
-                            onDismissRequest = { personaMenuOpen = false }
+                // Right: Clear chat & Voice chat
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (messages.isNotEmpty()) {
+                        IconButton(
+                            onClick = onClearChat,
+                            modifier = Modifier.testTag("clear_chat_button")
                         ) {
-                            personas.forEach { preset ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(preset.name, style = MaterialTheme.typography.labelLarge)
-                                            Text(
-                                                preset.tone,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        personaMenuOpen = false
-                                        onSelectPersona(preset)
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    Box {
-                        AssistChip(
-                            onClick = { modelMenuOpen = true },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Memory,
-                                    contentDescription = null,
-                                    tint = CalmBluePrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            label = { Text(effectiveChipModelName, maxLines = 1) },
-                            modifier = Modifier.testTag("quick_model_switcher_chip")
-                        )
-                        DropdownMenu(
-                            expanded = modelMenuOpen,
-                            onDismissRequest = { modelMenuOpen = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = {
-                                    Column {
-                                        Text("Auto-Route by Prompt", style = MaterialTheme.typography.labelLarge)
-                                        Text(
-                                            "Uses assigned Chat, Reasoning & Coding slots",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                },
-                                onClick = {
-                                    modelMenuOpen = false
-                                    onSelectManualBrainOverride(null)
-                                }
-                            )
-                            models.forEach { m ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(m.displayName, style = MaterialTheme.typography.labelLarge)
-                                            Text(
-                                                "${m.format} · ${m.compatibilityStatus}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        modelMenuOpen = false
-                                        onSelectManualBrainOverride(m.id)
-                                    }
-                                )
-                            }
-                            DropdownMenuItem(
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.FolderOpen,
-                                        contentDescription = null,
-                                        tint = SageTealPrimary
-                                    )
-                                },
-                                text = {
-                                    Text(
-                                        "Load Model from Device...",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = SageTealPrimary
-                                    )
-                                },
-                                onClick = {
-                                    modelMenuOpen = false
-                                    onLoadModelFromDevice()
-                                }
-                            )
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        "Manage Brains & Downloads...",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                onClick = {
-                                    modelMenuOpen = false
-                                    onOpenBrainsTab()
-                                }
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = "Clear conversation",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
-
-                    FocusTimerChip(
-                        focusTimer = liveState.focusTimer,
-                        onClick = onToggleFocusTimer
-                    )
+                    IconButton(
+                        onClick = onOpenVoice,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .testTag("open_voice_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = "Open voice conversation",
+                            tint = CalmBluePrimary
+                        )
+                    }
                 }
             }
         }
@@ -578,7 +412,7 @@ fun CompanionScreen(
             }
         }
 
-        // Conversation list or zero-state welcome
+        // Conversation list or zero-state minimalist ChatGPT style welcome
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (messages.isEmpty() && !liveState.isGenerating) {
                 ZeroStateCompanionView(
@@ -610,130 +444,138 @@ fun CompanionScreen(
             }
         }
 
-        // Quick command suggestions strip
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            listOf(
-                "Open YouTube",
-                "15% of 420",
-                "12 km to miles",
-                "Ask my notes: focus",
-                "Remind me in 5 minutes to stretch",
-                "Remember that I prefer concise answers",
-                "Plan: Organize my daily study routine"
-            ).forEach { chipPrompt ->
-                AssistChip(
-                    onClick = { onSendMessage(chipPrompt) },
-                    label = { Text(chipPrompt, maxLines = 1) }
-                )
-            }
-        }
-
-        // Message composer bar
+        // Message composer bar (ChatGPT minimalist pill style)
         Surface(
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 4.dp
+            color = MaterialTheme.colorScheme.background,
+            tonalElevation = 0.dp,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                OutlinedTextField(
-                    value = inputText,
-                    onValueChange = { inputText = it },
-                    placeholder = { Text("Ask Lily, calculate, or run a command...") },
-                    maxLines = 4,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(
-                        onSend = {
-                            if (inputText.isNotBlank()) {
-                                onSendMessage(inputText)
-                                inputText = ""
-                            }
-                        }
-                    ),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline
-                    ),
+                Row(
                     modifier = Modifier
-                        .weight(1f)
-                        .testTag("chat_input_field")
-                )
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // Plus / attachment button
+                    Box {
+                        IconButton(
+                            onClick = { plusMenuOpen = true },
+                            modifier = Modifier.testTag("composer_plus_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = "Add attachments or actions",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = plusMenuOpen,
+                            onDismissRequest = { plusMenuOpen = false }
+                        ) {
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = CalmBluePrimary) },
+                                text = { Text("Load Model from Device...") },
+                                onClick = {
+                                    plusMenuOpen = false
+                                    onLoadModelFromDevice()
+                                }
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Rounded.ContentPasteSearch, contentDescription = null, tint = CalmBluePrimary) },
+                                text = { Text("Clean & Summarize Clipboard") },
+                                onClick = {
+                                    plusMenuOpen = false
+                                    onAnalyzeClipboard()
+                                }
+                            )
+                            DropdownMenuItem(
+                                leadingIcon = { Icon(Icons.Rounded.Memory, contentDescription = null, tint = CalmBluePrimary) },
+                                text = { Text("Manage Brains & Models") },
+                                onClick = {
+                                    plusMenuOpen = false
+                                    onOpenBrainsTab()
+                                }
+                            )
+                        }
+                    }
 
-                Spacer(modifier = Modifier.width(8.dp))
-
-                if (liveState.isGenerating) {
-                    FilledIconButton(
-                        onClick = onCancelGeneration,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                            contentColor = MaterialTheme.colorScheme.error
+                    // Text Input field
+                    OutlinedTextField(
+                        value = inputText,
+                        onValueChange = { inputText = it },
+                        placeholder = { Text("Ask Lily...", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                        maxLines = 4,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(
+                            onSend = {
+                                if (inputText.isNotBlank()) {
+                                    onSendMessage(inputText)
+                                    inputText = ""
+                                }
+                            }
+                        ),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                            unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                            disabledBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                            focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                            unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent
                         ),
                         modifier = Modifier
-                            .size(48.dp)
-                            .testTag("stop_generation_button")
-                    ) {
-                        Icon(Icons.Rounded.Stop, contentDescription = "Stop generation")
-                    }
-                } else {
-                    FilledIconButton(
-                        onClick = {
-                            if (inputText.isNotBlank()) {
-                                onSendMessage(inputText)
-                                inputText = ""
-                            } else {
-                                onOpenVoice()
-                            }
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("send_message_button")
-                    ) {
-                        Icon(
-                            imageVector = if (inputText.isNotBlank()) Icons.AutoMirrored.Rounded.Send else Icons.Rounded.Mic,
-                            contentDescription = if (inputText.isNotBlank()) "Send message" else "Start voice chat"
-                        )
+                            .weight(1f)
+                            .testTag("chat_input_field")
+                    )
+
+                    Spacer(modifier = Modifier.width(4.dp))
+
+                    if (liveState.isGenerating) {
+                        FilledIconButton(
+                            onClick = onCancelGeneration,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                contentColor = MaterialTheme.colorScheme.error
+                            ),
+                            modifier = Modifier
+                                .size(40.dp)
+                                .testTag("stop_generation_button")
+                        ) {
+                            Icon(Icons.Rounded.Stop, contentDescription = "Stop generation")
+                        }
+                    } else {
+                        FilledIconButton(
+                            onClick = {
+                                if (inputText.isNotBlank()) {
+                                    onSendMessage(inputText)
+                                    inputText = ""
+                                } else {
+                                    onOpenVoice()
+                                }
+                            },
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = if (inputText.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                contentColor = if (inputText.isNotBlank()) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            modifier = Modifier
+                                .size(40.dp)
+                                .testTag("send_message_button")
+                        ) {
+                            Icon(
+                                imageVector = if (inputText.isNotBlank()) Icons.AutoMirrored.Rounded.Send else Icons.Rounded.Mic,
+                                contentDescription = if (inputText.isNotBlank()) "Send message" else "Start voice chat",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun FocusTimerChip(
-    focusTimer: FocusTimerState,
-    onClick: () -> Unit
-) {
-    val label = if (focusTimer.isActive) {
-        val m = focusTimer.remainingSeconds / 60
-        val s = focusTimer.remainingSeconds % 60
-        String.format(Locale.US, "Focus %02d:%02d", m, s)
-    } else {
-        "Focus 25m"
-    }
-    AssistChip(
-        onClick = onClick,
-        leadingIcon = {
-            Icon(
-                imageVector = Icons.Rounded.Timer,
-                contentDescription = null,
-                tint = if (focusTimer.isActive) AmberSecondary else CalmBluePrimary,
-                modifier = Modifier.size(16.dp)
-            )
-        },
-        label = { Text(label, maxLines = 1) },
-        modifier = Modifier.testTag("focus_timer_chip")
-    )
 }
 
 @Composable
@@ -746,61 +588,52 @@ private fun ZeroStateCompanionView(
 ) {
     Column(
         modifier = modifier
-            .widthIn(max = 520.dp)
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .widthIn(max = 560.dp)
+            .padding(horizontal = 24.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.Start
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.img_lily_avatar_1797059501992),
-            contentDescription = "Lily emblem",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(104.dp)
-                .clip(CircleShape)
-                .border(1.5.dp, CalmBluePrimary.copy(alpha = 0.45f), CircleShape)
-        )
-        Spacer(modifier = Modifier.height(14.dp))
         Text(
-            text = "Lily · Ready Offline",
-            style = MaterialTheme.typography.headlineSmall,
+            text = "Good day",
+            style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground
         )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = "Independent, model-agnostic Android companion. Chat naturally offline, launch apps, calculate instantly, or load a local .litertlm brain from your phone's storage.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+        Spacer(modifier = Modifier.height(18.dp))
+
+        val suggestions = listOf(
+            Triple("Explore local AI models", "Load GGUF/LiteRT-LM brains offline", "Explore offline AI brains"),
+            Triple("Organize my daily tasks", "Plan studies, habits, and productivity", "Plan: Organize my daily routine"),
+            Triple("Analyze clipboard text", "Clean, format, or summarize notes", "Analyze my clipboard content")
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = { onPickPrompt("Open YouTube") },
-                modifier = Modifier.testTag("quick_open_youtube_btn")
+
+        suggestions.forEach { (title, subtitle, prompt) ->
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 5.dp)
+                    .clickable { onPickPrompt(prompt) }
             ) {
-                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Try \"Open YouTube\"")
+                Row(
+                    modifier = Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
-            OutlinedButton(onClick = onOpenVoice) {
-                Icon(Icons.Rounded.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Voice Chat")
-            }
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        FilledTonalButton(
-            onClick = onLoadModelFromDevice,
-            modifier = Modifier.testTag("zero_load_model_device_btn")
-        ) {
-            Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Load Model from Phone Storage")
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        TextButton(onClick = onOpenBrains) {
-            Icon(Icons.Rounded.Memory, contentDescription = null, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            Text("Manage Local Models & GGUF Inspector")
         }
     }
 }
@@ -946,7 +779,8 @@ private fun CompanionScreenPreview() {
             onOpenVoice = {},
             onLoadModelFromDevice = {},
             onOpenBrainsTab = {},
-            onClearChat = {}
+            onClearChat = {},
+            onOpenDrawer = {}
         )
     }
 }
