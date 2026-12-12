@@ -188,6 +188,27 @@ class LilyPureUnitTests {
         val invalid = GgufMetadataInspector.inspect(ByteArrayInputStream("NOT_GGUF".toByteArray()), "bad.gguf")
         assertFalse(invalid.isValidGguf)
         assertEquals(CompatibilityStatus.CORRUPTED, invalid.compatibilityStatus)
+
+        // Malicious/oversized string key length before normal metadata must degrade safely instead of OOMing
+        val oversized = ByteArrayOutputStream()
+        fun writeOversizedIntLE(v: Int) = oversized.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(v).array())
+        fun writeOversizedLongLE(v: Long) = oversized.write(ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(v).array())
+        fun writeOversizedStr(s: String) {
+            val b = s.toByteArray(StandardCharsets.UTF_8)
+            writeOversizedLongLE(b.size.toLong())
+            oversized.write(b)
+        }
+        writeOversizedIntLE(0x46554747)
+        writeOversizedIntLE(3)
+        writeOversizedLongLE(10L)
+        writeOversizedLongLE(2L)
+        writeOversizedStr("tokenizer.ggml.tokens")
+        writeOversizedIntLE(9) // ARRAY
+        writeOversizedIntLE(8) // STRING elements
+        writeOversizedLongLE(250_000L) // huge array length > safety cap -> aborts loop cleanly
+        val safePartial = GgufMetadataInspector.inspect(ByteArrayInputStream(oversized.toByteArray()), "huge-vocab.gguf")
+        assertTrue(safePartial.isValidGguf)
+        assertEquals(CompatibilityStatus.INSPECTED_RUNTIME_MISSING, safePartial.compatibilityStatus)
     }
 
     @Test

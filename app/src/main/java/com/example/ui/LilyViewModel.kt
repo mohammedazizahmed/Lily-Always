@@ -162,6 +162,9 @@ class LilyViewModel(application: Application) : AndroidViewModel(application) {
     private val _pendingSharedText = MutableStateFlow<String?>(null)
     val pendingSharedText: StateFlow<String?> = _pendingSharedText.asStateFlow()
 
+    private val _autoLoadOnDeviceImport = MutableStateFlow(true)
+    val autoLoadOnDeviceImport: StateFlow<Boolean> = _autoLoadOnDeviceImport.asStateFlow()
+
     val recommendedModels: List<RecommendedModelCatalogItem> = container.modelFileManager.recommendedCatalog
     val personas: List<PersonaPreset> = PersonaPreset.defaults
 
@@ -203,6 +206,19 @@ class LilyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setManualBrainOverride(id: String?) {
         _manualBrainOverrideId.value = id
+        if (id != null && id != LilyPreferences.BUILTIN_BRAIN_ID) {
+            val selected = models.value.firstOrNull { it.id == id }
+            if (selected != null) {
+                if (selected.format == ModelFormat.LITERT_LM.name &&
+                    selected.compatibilityStatus == CompatibilityStatus.COMPATIBLE.name &&
+                    !selected.isLoaded
+                ) {
+                    loadModel(selected.id, preferGpu = selected.supportsGpu)
+                } else if (selected.format != ModelFormat.LITERT_LM.name) {
+                    _statusBanner.value = "${selected.displayName} (${selected.format}) is metadata-inspected only; use System > Brains to load a .litertlm model."
+                }
+            }
+        }
     }
 
     fun onIncomingSharedText(sharedText: String) {
@@ -508,21 +524,75 @@ class LilyViewModel(application: Application) : AndroidViewModel(application) {
         _statusBanner.value = "Model download cancelled."
     }
 
+    fun setAutoLoadOnDeviceImport(enabled: Boolean) {
+        _autoLoadOnDeviceImport.value = enabled
+    }
+
     fun importModelUri(uri: Uri) {
         viewModelScope.launch {
-            _statusBanner.value = "Inspecting model file..."
-            val res = container.modelFileManager.importFromUri(uri)
-            if (res.isSuccess) {
-                val model = res.getOrThrow()
-                container.modelRegistryRepository.upsert(model)
-                _statusBanner.value = "Imported ${model.displayName} (${model.compatibilityStatus})."
-                container.diagnosticsRepository.log(
-                    "BRAIN_ENGINE",
-                    HealthState.HEALTHY,
-                    "Imported ${model.displayName} [${model.format}] -> ${model.compatibilityStatus}."
-                )
-            } else {
-                _statusBanner.value = res.exceptionOrNull()?.message ?: "Failed to import model."
+            _statusBanner.value = "Reading selected model file from device..."
+            _downloadState.value = ModelDownloadUiState(
+                modelId = "device-import",
+                percent = 0,
+                statusText = "Preparing model file from device storage...",
+                isDownloading = true
+            )
+            runCatching {
+                val res = container.modelFileManager.importFromUri(uri) { copied, total ->
+                    val copiedMb = copied / (1024 * 1024)
+                    val pct = if (total > 0) ((copied * 100) / total).toInt().coerceIn(0, 100) else 0
+                    val text = if (total > 0) {
+                        val totalMb = total / (1024 * 1024)
+                        "Loading model from device: $pct% ($copiedMb / $totalMb MB)"
+                    } else {
+                        "Loading model from device: $copiedMb MB copied..."
+                    }
+                    _downloadState.value = ModelDownloadUiState(
+                        modelId = "device-import",
+                        percent = pct,
+                        statusText = text,
+                        isDownloading = true
+                    )
+                }
+                if (res.isSuccess) {
+                    val model = res.getOrThrow()
+                    container.modelRegistryRepository.upsert(model)
+                    if (model.format == ModelFormat.LITERT_LM.name) {
+                        if (_autoLoadOnDeviceImport.value) {
+                            _downloadState.value = ModelDownloadUiState(
+                                modelId = model.id,
+                                percent = 100,
+                                statusText = "Initializing ${model.displayName} in memory...",
+                                isDownloading = true
+                            )
+                            val activated = brainRouter.activatePrimaryBrain(model.id)
+                            _downloadState.value = ModelDownloadUiState(isDownloading = false)
+                            _statusBanner.value = if (activated.isSuccess) {
+                                "Loaded from device & activated: ${model.displayName}."
+                            } else {
+                                "Imported ${model.displayName}, but auto-load failed: ${activated.exceptionOrNull()?.message}. Tap Load Model below."
+                            }
+                            refreshDeviceResources()
+                        } else {
+                            _downloadState.value = ModelDownloadUiState(isDownloading = false)
+                            _statusBanner.value = "Imported ${model.displayName} from device. Tap Load Model below to run."
+                        }
+                    } else {
+                        _downloadState.value = ModelDownloadUiState(isDownloading = false)
+                        _statusBanner.value = "Inspected ${model.displayName} (${model.format} · ${model.architecture})."
+                    }
+                    container.diagnosticsRepository.log(
+                        "BRAIN_ENGINE",
+                        HealthState.HEALTHY,
+                        "Imported ${model.displayName} [${model.format}] -> ${model.compatibilityStatus}."
+                    )
+                } else {
+                    _downloadState.value = ModelDownloadUiState(isDownloading = false)
+                    _statusBanner.value = res.exceptionOrNull()?.message ?: "Failed to load model from device."
+                }
+            }.onFailure { err ->
+                _downloadState.value = ModelDownloadUiState(isDownloading = false)
+                _statusBanner.value = "Device import error: ${err.message ?: err.javaClass.simpleName}"
             }
         }
     }
@@ -688,10 +758,17 @@ class LilyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleWakeWordService(enable: Boolean, phrase: String, sensitivity: Float) {
         viewModelScope.launch {
-            prefsRepo.setWakeWordConfig(enable, phrase, sensitivity)
             val app = getApplication<Application>()
-            if (enable) WakeWordForegroundService.start(app, phrase, sensitivity)
-            else WakeWordForegroundService.stop(app)
+            if (enable) {
+                val started = WakeWordForegroundService.start(app, phrase, sensitivity)
+                prefsRepo.setWakeWordConfig(started, phrase, sensitivity)
+                if (!started) {
+                    _statusBanner.value = WakeWordEventBus.lastTriggerNote.value
+                }
+            } else {
+                prefsRepo.setWakeWordConfig(false, phrase, sensitivity)
+                WakeWordForegroundService.stop(app)
+            }
         }
     }
 

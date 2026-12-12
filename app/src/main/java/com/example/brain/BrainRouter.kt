@@ -266,7 +266,9 @@ class BrainRouter(
     suspend fun removeModel(model: RegisteredModelEntity) {
         if (model.id == LilyPreferences.BUILTIN_BRAIN_ID) return
         if (liteRtAdapter.id == model.id) liteRtAdapter.unloadModel()
-        runCatching { File(model.localPath).delete() }
+        if (!model.localPath.startsWith("content://")) {
+            runCatching { File(model.localPath).delete() }
+        }
         val wasPrimary = model.isPrimary
         modelRegistry.removeModel(model.id)
         if (wasPrimary) {

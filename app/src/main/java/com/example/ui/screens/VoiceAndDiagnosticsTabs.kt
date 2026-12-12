@@ -113,12 +113,16 @@ fun VoiceAndWakeTabContent(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    var sliderSensitivity by remember(prefs.wakeWordSensitivity) {
+                        mutableStateOf(prefs.wakeWordSensitivity)
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text("Sensitivity: ${"%.0f".format(prefs.wakeWordSensitivity * 100)}%", style = MaterialTheme.typography.labelMedium)
+                    Text("Sensitivity: ${"%.0f".format(sliderSensitivity * 100)}%", style = MaterialTheme.typography.labelMedium)
                     Slider(
-                        value = prefs.wakeWordSensitivity,
-                        onValueChange = { s ->
-                            onToggleWakeWord(wakeWordRunning, phraseInput, s)
+                        value = sliderSensitivity,
+                        onValueChange = { s -> sliderSensitivity = s },
+                        onValueChangeFinished = {
+                            onToggleWakeWord(wakeWordRunning, phraseInput, sliderSensitivity)
                         },
                         valueRange = 0.2f..1.0f
                     )

@@ -180,6 +180,7 @@ fun LilyAppRoot(
     val isAppUnlocked by viewModel.isAppUnlocked.collectAsStateWithLifecycle()
     val isVaultUnlocked by viewModel.isVaultUnlocked.collectAsStateWithLifecycle()
     val pendingSharedText by viewModel.pendingSharedText.collectAsStateWithLifecycle()
+    val autoLoadOnDeviceImport by viewModel.autoLoadOnDeviceImport.collectAsStateWithLifecycle()
 
     var pendingVoiceAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
@@ -200,6 +201,16 @@ fun LilyAppRoot(
     val safModelPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { viewModel.importModelUri(it) } }
+
+    fun launchDeviceModelPicker() {
+        runCatching {
+            safModelPickerLauncher.launch(arrayOf("*/*"))
+        }.onFailure { err ->
+            scope.launch {
+                snackbarHostState.showSnackbar("File picker unavailable: ${err.message ?: "Error"}")
+            }
+        }
+    }
 
     fun runWithMicPermission(action: () -> Unit) {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -376,6 +387,9 @@ fun LilyAppRoot(
                                         personas = viewModel.personas,
                                         activePersonaId = prefs.activePersonaId,
                                         pendingSharedText = pendingSharedText,
+                                        downloadState = downloadState,
+                                        statusBanner = statusBanner,
+                                        onDismissStatusBanner = { viewModel.clearStatusBanner() },
                                         onSelectPersona = { viewModel.setActivePersona(it) },
                                         onSelectManualBrainOverride = { viewModel.setManualBrainOverride(it) },
                                         onToggleFocusTimer = { viewModel.toggleFocusTimer(25) },
@@ -390,6 +404,7 @@ fun LilyAppRoot(
                                         onConfirmAction = { approve -> viewModel.confirmPendingAction(approve) },
                                         onDismissFallback = { viewModel.clearFallbackBanner() },
                                         onOpenVoice = { runWithMicPermission { viewModel.openVoiceSession() } },
+                                        onLoadModelFromDevice = { launchDeviceModelPicker() },
                                         onOpenBrainsTab = { navigateTo(SystemRoute) },
                                         onClearChat = { viewModel.clearConversation() }
                                     )
@@ -490,9 +505,11 @@ fun LilyAppRoot(
                                         exportedProfileJson = exportedProfileJson,
                                         abCompareResult = abCompareResult,
                                         isComparing = isComparing,
+                                        autoLoadOnDeviceImport = autoLoadOnDeviceImport,
                                         statusBanner = statusBanner,
                                         onDismissStatusBanner = { viewModel.clearStatusBanner() },
-                                        onImportModelClick = { safModelPickerLauncher.launch(arrayOf("*/*")) },
+                                        onImportModelClick = { launchDeviceModelPicker() },
+                                        onToggleAutoLoadOnDeviceImport = { viewModel.setAutoLoadOnDeviceImport(it) },
                                         onDownloadRecommended = { viewModel.downloadRecommendedModel(it) },
                                         onCancelDownload = { viewModel.cancelModelDownload() },
                                         onLoadModel = { id, gpu -> viewModel.loadModel(id, gpu) },
@@ -520,8 +537,8 @@ fun LilyAppRoot(
                                         },
                                         onToggleWakeWord = { enable, phrase, sens ->
                                             if (enable) {
-                                                ensureNotificationPermissionIfNeeded()
                                                 runWithMicPermission {
+                                                    ensureNotificationPermissionIfNeeded()
                                                     viewModel.toggleWakeWordService(true, phrase, sens)
                                                 }
                                             } else {

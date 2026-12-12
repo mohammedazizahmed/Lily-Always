@@ -141,63 +141,58 @@ class ModelFileManager(private val context: Context) {
         }
     }.flowOn(Dispatchers.IO)
 
-    suspend fun importFromUri(uri: Uri): Result<RegisteredModelEntity> = withContext(Dispatchers.IO) {
+    suspend fun importFromUri(
+        uri: Uri,
+        onCopyProgress: ((copiedBytes: Long, totalBytes: Long) -> Unit)? = null
+    ): Result<RegisteredModelEntity> = withContext(Dispatchers.IO) {
+        var destFile: File? = null
         try {
-            val fileName = resolveFileName(uri) ?: "imported_model_${System.currentTimeMillis()}"
+            val (rawName, reportedSize) = resolveFileMetadata(uri)
+            val fileName = rawName ?: "imported_model_${System.currentTimeMillis()}"
             val lower = fileName.lowercase()
-            val format = when {
-                lower.endsWith(".litertlm") -> ModelFormat.LITERT_LM
-                lower.endsWith(".gguf") -> ModelFormat.GGUF
-                lower.endsWith(".onnx") -> ModelFormat.ONNX
-                else -> return@withContext Result.failure(
-                    IllegalArgumentException("Unsupported model extension for \"$fileName\". Expected .litertlm, .gguf, or .onnx.")
+
+            var format = when {
+                lower.endsWith(".litertlm") || lower.contains(".litertlm ") || lower.contains(".litertlm(") -> ModelFormat.LITERT_LM
+                lower.endsWith(".gguf") || lower.contains(".gguf ") || lower.contains(".gguf(") -> ModelFormat.GGUF
+                lower.endsWith(".onnx") || lower.contains(".onnx ") || lower.contains(".onnx(") -> ModelFormat.ONNX
+                else -> null
+            }
+
+            // Fallback: sniff magic bytes ("GGUF") when picker URI hides extension
+            if (format == null && looksLikeGguf(uri)) {
+                format = ModelFormat.GGUF
+            }
+
+            if (format == null) {
+                val hint = if (lower.endsWith(".task") || lower.endsWith(".tflite") || lower.endsWith(".bin")) {
+                    "\"$fileName\" is not a .litertlm bundle. Please select a .litertlm model to run offline (or .gguf to inspect)."
+                } else {
+                    "Unsupported file \"$fileName\". Select a .litertlm model file to load on-device, or .gguf to inspect."
+                }
+                return@withContext Result.failure(IllegalArgumentException(hint))
+            }
+
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             }
 
-            val destFile = File(modelsDirectory(), "${UUID.randomUUID().toString().take(8)}_$fileName")
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(destFile).use { output ->
-                    input.copyTo(output, bufferSize = 64 * 1024)
-                }
-            } ?: return@withContext Result.failure(IllegalStateException("Unable to open selected file stream."))
-
-            val sizeBytes = destFile.length()
-            if (sizeBytes < 1024L) {
-                destFile.delete()
-                return@withContext Result.failure(IllegalStateException("Selected file is empty or too small ($sizeBytes bytes)."))
-            }
-
             when (format) {
-                ModelFormat.LITERT_LM -> {
-                    Result.success(
-                        RegisteredModelEntity(
-                            id = "model-${UUID.randomUUID().toString().take(8)}",
-                            displayName = fileName.removeSuffix(".litertlm"),
-                            format = ModelFormat.LITERT_LM.name,
-                            localPath = destFile.absolutePath,
-                            sizeBytes = sizeBytes,
-                            architecture = "litert-lm",
-                            quantization = "LiteRT-LM Bundle",
-                            contextLength = 4096,
-                            chatTemplate = "embedded-litertlm",
-                            isLoaded = false,
-                            isPrimary = false,
-                            compatibilityStatus = CompatibilityStatus.COMPATIBLE.name,
-                            compatibilityNotes = "Ready to load on LiteRT-LM CPU/GPU engine.",
-                            supportsGpu = true
-                        )
-                    )
-                }
-
                 ModelFormat.GGUF -> {
-                    val inspection = destFile.inputStream().use { GgufMetadataInspector.inspect(it, fileName) }
-                    Result.success(
+                    val inspection = context.contentResolver.openInputStream(uri)?.use { stream ->
+                        GgufMetadataInspector.inspect(stream, fileName.removeSuffix(".gguf"))
+                    } ?: return@withContext Result.failure(
+                        IllegalStateException("Unable to open selected .gguf file stream.")
+                    )
+                    return@withContext Result.success(
                         RegisteredModelEntity(
                             id = "model-${UUID.randomUUID().toString().take(8)}",
                             displayName = inspection.modelName,
                             format = ModelFormat.GGUF.name,
-                            localPath = destFile.absolutePath,
-                            sizeBytes = sizeBytes,
+                            localPath = uri.toString(),
+                            sizeBytes = reportedSize.coerceAtLeast(0L),
                             architecture = inspection.architecture,
                             quantization = inspection.fileTypeHint,
                             contextLength = inspection.contextLength,
@@ -212,13 +207,13 @@ class ModelFileManager(private val context: Context) {
                 }
 
                 ModelFormat.ONNX, ModelFormat.BUILTIN -> {
-                    Result.success(
+                    return@withContext Result.success(
                         RegisteredModelEntity(
                             id = "model-${UUID.randomUUID().toString().take(8)}",
                             displayName = fileName,
                             format = format.name,
-                            localPath = destFile.absolutePath,
-                            sizeBytes = sizeBytes,
+                            localPath = uri.toString(),
+                            sizeBytes = reportedSize.coerceAtLeast(0L),
                             architecture = "onnx",
                             quantization = "Unknown",
                             contextLength = 2048,
@@ -231,19 +226,116 @@ class ModelFileManager(private val context: Context) {
                         )
                     )
                 }
+
+                ModelFormat.LITERT_LM -> {
+                    val freeSpace = runCatching { modelsDirectory().usableSpace }.getOrDefault(Long.MAX_VALUE)
+                    if (reportedSize > 0L && reportedSize + 32_000_000L > freeSpace) {
+                        val needMb = reportedSize / (1024 * 1024)
+                        val freeMb = freeSpace / (1024 * 1024)
+                        return@withContext Result.failure(
+                            IllegalStateException("Not enough free storage to load from device ($needMb MB needed, $freeMb MB free).")
+                        )
+                    }
+
+                    val safeFileName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                    val target = File(modelsDirectory(), "${UUID.randomUUID().toString().take(8)}_$safeFileName")
+                    destFile = target
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        FileOutputStream(target).use { output ->
+                            val buffer = ByteArray(128 * 1024)
+                            var copied = 0L
+                            var lastEmit = 0L
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read == -1) break
+                                output.write(buffer, 0, read)
+                                copied += read
+                                val now = System.currentTimeMillis()
+                                if (now - lastEmit >= 200L) {
+                                    onCopyProgress?.invoke(copied, reportedSize)
+                                    lastEmit = now
+                                }
+                            }
+                            onCopyProgress?.invoke(copied, reportedSize)
+                        }
+                    } ?: return@withContext Result.failure(
+                        IllegalStateException("Unable to open selected .litertlm file stream.")
+                    )
+
+                    val sizeBytes = target.length()
+                    if (sizeBytes < 1024L) {
+                        target.delete()
+                        return@withContext Result.failure(
+                            IllegalStateException("Selected file is empty or too small ($sizeBytes bytes).")
+                        )
+                    }
+
+                    return@withContext Result.success(
+                        RegisteredModelEntity(
+                            id = "model-${UUID.randomUUID().toString().take(8)}",
+                            displayName = fileName.substringBeforeLast(".litertlm", fileName).ifBlank { fileName },
+                            format = ModelFormat.LITERT_LM.name,
+                            localPath = target.absolutePath,
+                            sizeBytes = sizeBytes,
+                            architecture = "litert-lm",
+                            quantization = "LiteRT-LM Bundle",
+                            contextLength = 4096,
+                            chatTemplate = "embedded-litertlm",
+                            isLoaded = false,
+                            isPrimary = false,
+                            compatibilityStatus = CompatibilityStatus.COMPATIBLE.name,
+                            compatibilityNotes = "Loaded from device storage; ready for LiteRT-LM CPU/GPU engine.",
+                            supportsGpu = true
+                        )
+                    )
+                }
             }
-        } catch (e: Exception) {
-            Result.failure(e)
+        } catch (t: Throwable) {
+            runCatching { destFile?.delete() }
+            Result.failure(
+                IllegalStateException("Import failed safely: ${t.message ?: t.javaClass.simpleName}", t)
+            )
         }
     }
 
-    private fun resolveFileName(uri: Uri): String? {
-        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (idx >= 0) return cursor.getString(idx)
+    private fun looksLikeGguf(uri: Uri): Boolean {
+        return runCatching {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                val header = ByteArray(4)
+                val read = stream.read(header)
+                read == 4 &&
+                    header[0] == 'G'.code.toByte() &&
+                    header[1] == 'G'.code.toByte() &&
+                    header[2] == 'U'.code.toByte() &&
+                    header[3] == 'F'.code.toByte()
+            } ?: false
+        }.getOrDefault(false)
+    }
+
+    private fun resolveFileMetadata(uri: Uri): Pair<String?, Long> {
+        var displayName: String? = null
+        var sizeBytes = -1L
+        runCatching {
+            context.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameIdx >= 0 && !cursor.isNull(nameIdx)) {
+                        displayName = cursor.getString(nameIdx)
+                    }
+                    val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) {
+                        sizeBytes = cursor.getLong(sizeIdx)
+                    }
+                }
             }
         }
-        return uri.lastPathSegment?.substringAfterLast('/')
+        val fallbackName = displayName ?: uri.lastPathSegment?.substringAfterLast('/')
+        return fallbackName to sizeBytes
     }
 }

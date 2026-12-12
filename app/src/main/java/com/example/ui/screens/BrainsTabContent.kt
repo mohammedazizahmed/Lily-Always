@@ -73,10 +73,12 @@ fun BrainsTabContent(
     downloadState: ModelDownloadUiState,
     resources: DeviceResourceSnapshot,
     prefs: LilyPreferences,
+    autoLoadOnDeviceImport: Boolean,
     abCompareResult: AbCompareResult?,
     isComparing: Boolean,
     exportedProfileJson: String?,
     onImportModelClick: () -> Unit,
+    onToggleAutoLoadOnDeviceImport: (Boolean) -> Unit,
     onDownloadRecommended: (RecommendedModelCatalogItem) -> Unit,
     onCancelDownload: () -> Unit,
     onLoadModel: (String, Boolean) -> Unit,
@@ -102,6 +104,89 @@ fun BrainsTabContent(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Load Model from Device",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Pick a .litertlm model from Downloads or device storage to run offline, or pick a .gguf file to inspect its architecture cleanly.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = onImportModelClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("import_model_saf_button")
+                    ) {
+                        Icon(Icons.Rounded.FolderOpen, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Load Model from Device Storage")
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Auto-load & activate after picking",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "Automatically initializes .litertlm into RAM/GPU once copied.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            )
+                        }
+                        Switch(
+                            checked = autoLoadOnDeviceImport,
+                            onCheckedChange = onToggleAutoLoadOnDeviceImport
+                        )
+                    }
+                }
+            }
+        }
+
+        if (downloadState.isDownloading) {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(downloadState.statusText, style = MaterialTheme.typography.titleMedium)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        if (downloadState.percent > 0) {
+                            LinearProgressIndicator(
+                                progress = { downloadState.percent / 100f },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                        if (downloadState.modelId != "device-import") {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(onClick = onCancelDownload) {
+                                Text("Cancel Download")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -148,41 +233,27 @@ fun BrainsTabContent(
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = onImportModelClick,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("import_model_saf_button")
-                    ) {
-                        Icon(Icons.Rounded.FolderOpen, contentDescription = null)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Import .litertlm or Inspect .gguf File")
-                    }
                 }
             }
         }
 
-        if (downloadState.isDownloading) {
-            item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(downloadState.statusText, style = MaterialTheme.typography.titleMedium)
-                        Spacer(modifier = Modifier.height(8.dp))
-                        LinearProgressIndicator(
-                            progress = { downloadState.percent / 100f },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        OutlinedButton(onClick = onCancelDownload) {
-                            Text("Cancel Download")
-                        }
-                    }
-                }
-            }
+        item {
+            Text("Installed & Registered Brains", style = MaterialTheme.typography.titleMedium)
+        }
+
+        items(models, key = { it.id }) { model ->
+            RegisteredModelCard(
+                model = model,
+                onLoad = { gpu -> onLoadModel(model.id, gpu) },
+                onUnload = { onUnloadModel(model.id) },
+                onActivate = { onActivatePrimary(model.id) },
+                onBenchmark = { onRunBenchmark(model.id) },
+                onEditPrompt = { editingPromptModel = model },
+                onDownloadCompatible = {
+                    recommendedModels.firstOrNull()?.let(onDownloadRecommended)
+                },
+                onRemove = { onRemoveModel(model) }
+            )
         }
 
         item {
@@ -203,22 +274,6 @@ fun BrainsTabContent(
                 slots = modelSlots,
                 models = models,
                 onSaveSlot = onAssignModelSlot
-            )
-        }
-
-        item {
-            Text("Installed & Registered Brains", style = MaterialTheme.typography.titleMedium)
-        }
-
-        items(models, key = { it.id }) { model ->
-            RegisteredModelCard(
-                model = model,
-                onLoad = { gpu -> onLoadModel(model.id, gpu) },
-                onUnload = { onUnloadModel(model.id) },
-                onActivate = { onActivatePrimary(model.id) },
-                onBenchmark = { onRunBenchmark(model.id) },
-                onEditPrompt = { editingPromptModel = model },
-                onRemove = { onRemoveModel(model) }
             )
         }
 
@@ -342,11 +397,13 @@ private fun RegisteredModelCard(
     onActivate: () -> Unit,
     onBenchmark: () -> Unit,
     onEditPrompt: () -> Unit,
+    onDownloadCompatible: () -> Unit,
     onRemove: () -> Unit
 ) {
     val isBuiltIn = model.id == LilyPreferences.BUILTIN_BRAIN_ID
     val compat = runCatching { CompatibilityStatus.valueOf(model.compatibilityStatus) }
         .getOrDefault(CompatibilityStatus.INCOMPATIBLE)
+    var showRuntimeInfoDialog by remember { mutableStateOf(false) }
 
     val statusColor = when {
         model.isPrimary -> MintSuccess
@@ -436,12 +493,16 @@ private fun RegisteredModelCard(
             ) {
                 if (!isBuiltIn && model.format == ModelFormat.LITERT_LM.name) {
                     if (model.isLoaded) {
-                        OutlinedButton(onClick = onUnload) { Text("Unload") }
+                        OutlinedButton(onClick = onUnload) { Text("Unload Model") }
                     } else {
-                        FilledTonalButton(onClick = { onLoad(false) }) { Text("Load CPU") }
+                        Button(onClick = { onLoad(false) }) { Text("Load Model (CPU)") }
                         if (model.supportsGpu) {
-                            OutlinedButton(onClick = { onLoad(true) }) { Text("Load GPU") }
+                            FilledTonalButton(onClick = { onLoad(true) }) { Text("Load Model (GPU)") }
                         }
+                    }
+                } else if (!isBuiltIn && model.format != ModelFormat.LITERT_LM.name) {
+                    FilledTonalButton(onClick = { showRuntimeInfoDialog = true }) {
+                        Text("Load Info (Requires .litertlm)")
                     }
                 }
                 if (!model.isPrimary && compat == CompatibilityStatus.COMPATIBLE) {
@@ -463,5 +524,30 @@ private fun RegisteredModelCard(
                 }
             }
         }
+    }
+
+    if (showRuntimeInfoDialog) {
+        AlertDialog(
+            onDismissRequest = { showRuntimeInfoDialog = false },
+            title = { Text("${model.format} Runtime Notice") },
+            text = {
+                Text(
+                    "\"${model.displayName}\" was inspected cleanly (${model.architecture}, ${model.quantization}), " +
+                        "but this app's on-device neural engine runs LiteRT-LM (.litertlm) models rather than raw .gguf binaries. " +
+                        "You can download Qwen3 0.6B (.litertlm) below or import any .litertlm bundle to load and chat offline."
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showRuntimeInfoDialog = false
+                    onDownloadCompatible()
+                }) {
+                    Text("Download Qwen3 (.litertlm)")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRuntimeInfoDialog = false }) { Text("Close") }
+            }
+        )
     }
 }

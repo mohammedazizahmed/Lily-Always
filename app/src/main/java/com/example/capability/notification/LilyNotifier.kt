@@ -44,7 +44,7 @@ class LilyNotifier(private val context: Context) {
 
         ensureChannel()
         val notification = NotificationCompat.Builder(context, TASK_CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_lily_notification)
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
@@ -52,8 +52,10 @@ class LilyNotifier(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .build()
 
-        NotificationManagerCompat.from(context).notify(notificationId, notification)
-        return true
+        return runCatching {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+            true
+        }.getOrDefault(false)
     }
 
     private fun ensureChannel() {

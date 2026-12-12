@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPasteSearch
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Memory
@@ -48,9 +49,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -107,6 +110,9 @@ fun CompanionScreen(
     personas: List<PersonaPreset>,
     activePersonaId: String,
     pendingSharedText: String?,
+    downloadState: com.example.ui.ModelDownloadUiState,
+    statusBanner: String?,
+    onDismissStatusBanner: () -> Unit,
     onSelectPersona: (PersonaPreset) -> Unit,
     onSelectManualBrainOverride: (String?) -> Unit,
     onToggleFocusTimer: () -> Unit,
@@ -118,6 +124,7 @@ fun CompanionScreen(
     onConfirmAction: (Boolean) -> Unit,
     onDismissFallback: () -> Unit,
     onOpenVoice: () -> Unit,
+    onLoadModelFromDevice: () -> Unit,
     onOpenBrainsTab: () -> Unit,
     onClearChat: () -> Unit,
     modifier: Modifier = Modifier
@@ -353,6 +360,39 @@ fun CompanionScreen(
                                     }
                                 )
                             }
+                            DropdownMenuItem(
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.FolderOpen,
+                                        contentDescription = null,
+                                        tint = SageTealPrimary
+                                    )
+                                },
+                                text = {
+                                    Text(
+                                        "Load Model from Device...",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = SageTealPrimary
+                                    )
+                                },
+                                onClick = {
+                                    modelMenuOpen = false
+                                    onLoadModelFromDevice()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        "Manage Brains & Downloads...",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                onClick = {
+                                    modelMenuOpen = false
+                                    onOpenBrainsTab()
+                                }
+                            )
                         }
                     }
 
@@ -481,12 +521,60 @@ fun CompanionScreen(
             }
         }
 
+        AnimatedVisibility(visible = downloadState.isDownloading) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = MaterialTheme.shapes.small,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = downloadState.statusText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    if (downloadState.percent > 0) {
+                        LinearProgressIndicator(
+                            progress = { downloadState.percent / 100f },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = statusBanner != null && !downloadState.isDownloading) {
+            statusBanner?.let { banner ->
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    onClick = onDismissStatusBanner,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "$banner (tap to dismiss)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
+
         // Conversation list or zero-state welcome
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (messages.isEmpty() && !liveState.isGenerating) {
                 ZeroStateCompanionView(
                     onPickPrompt = { prompt -> onSendMessage(prompt) },
                     onOpenVoice = onOpenVoice,
+                    onLoadModelFromDevice = onLoadModelFromDevice,
                     onOpenBrains = onOpenBrainsTab,
                     modifier = Modifier.align(Alignment.Center)
                 )
@@ -642,6 +730,7 @@ private fun FocusTimerChip(
 private fun ZeroStateCompanionView(
     onPickPrompt: (String) -> Unit,
     onOpenVoice: () -> Unit,
+    onLoadModelFromDevice: () -> Unit,
     onOpenBrains: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -668,7 +757,7 @@ private fun ZeroStateCompanionView(
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Independent, model-agnostic Android companion. Launch apps, calculate instantly, focus with Pomodoro, recall notes offline, or attach a local .litertlm brain.",
+            text = "Independent, model-agnostic Android companion. Launch apps, calculate instantly, focus with Pomodoro, recall notes offline, or load a local .litertlm brain from your device.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -687,6 +776,15 @@ private fun ZeroStateCompanionView(
                 Spacer(modifier = Modifier.width(6.dp))
                 Text("Voice Chat")
             }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        FilledTonalButton(
+            onClick = onLoadModelFromDevice,
+            modifier = Modifier.testTag("zero_load_model_device_btn")
+        ) {
+            Icon(Icons.Rounded.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Load Model from Device")
         }
         Spacer(modifier = Modifier.height(4.dp))
         TextButton(onClick = onOpenBrains) {
@@ -822,6 +920,9 @@ private fun CompanionScreenPreview() {
             personas = PersonaPreset.defaults,
             activePersonaId = PersonaPreset.defaults.first().id,
             pendingSharedText = null,
+            downloadState = com.example.ui.ModelDownloadUiState(),
+            statusBanner = null,
+            onDismissStatusBanner = {},
             onSelectPersona = {},
             onSelectManualBrainOverride = {},
             onToggleFocusTimer = {},
@@ -833,6 +934,7 @@ private fun CompanionScreenPreview() {
             onConfirmAction = {},
             onDismissFallback = {},
             onOpenVoice = {},
+            onLoadModelFromDevice = {},
             onOpenBrainsTab = {},
             onClearChat = {}
         )

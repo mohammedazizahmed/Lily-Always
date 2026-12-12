@@ -1,7 +1,9 @@
 package com.example.capability.voice
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
@@ -9,11 +11,14 @@ import android.media.AudioManager
 import android.media.audiofx.AcousticEchoCanceler
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import androidx.core.content.ContextCompat
 import com.example.core.model.HealthState
 import com.example.core.model.LilyPreferences
 import com.example.core.model.VoicePhase
@@ -33,6 +38,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 data class VoiceUiState(
     val isVoiceModeOpen: Boolean = false,
@@ -63,8 +69,17 @@ class VoiceCoordinator(
     private val diagnostics: DiagnosticsRepository
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val audioManager: AudioManager? = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     private val governor = ThermalBatteryGovernor(context)
+
+    private fun runOnMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            runCatching(block)
+        } else {
+            mainHandler.post { runCatching(block) }
+        }
+    }
 
     private val _state = MutableStateFlow(VoiceUiState())
     val state: StateFlow<VoiceUiState> = _state.asStateFlow()
@@ -77,7 +92,7 @@ class VoiceCoordinator(
     private var onFinalTranscriptCallback: ((String) -> Unit)? = null
 
     private var spokenLengthCursor = 0
-    private val activeUtterances = mutableSetOf<String>()
+    private val activeUtterances = ConcurrentHashMap.newKeySet<String>()
     private var fillerJob: Job? = null
     private var sleepJob: Job? = null
 
@@ -257,11 +272,11 @@ class VoiceCoordinator(
         }.getOrNull()
     }
 
-    fun openVoiceSession(startListeningNow: Boolean = true) {
+    fun openVoiceSession(startListeningNow: Boolean = true) = runOnMain {
         WakeWordEventBus.setVoiceSessionActive(true)
-        detectSttAndAudioHardware()
-        val gov = governor.evaluate()
-        val lowBatPtt = !gov.isCharging && gov.batteryPercent in 1..15
+        runCatching { detectSttAndAudioHardware() }
+        val gov = runCatching { governor.evaluate() }.getOrNull()
+        val lowBatPtt = gov != null && !gov.isCharging && gov.batteryPercent in 1..15
         runCatching { audioManager?.mode = AudioManager.MODE_IN_COMMUNICATION }
 
         _state.update {
@@ -270,7 +285,7 @@ class VoiceCoordinator(
                 isPausedByUser = false,
                 partialTranscript = "",
                 batteryAwarePttForced = lowBatPtt,
-                statusNote = if (lowBatPtt) "Low battery (${gov.batteryPercent}%): switched to Push-to-Talk" else "Starting voice session..."
+                statusNote = if (lowBatPtt) "Low battery (${gov?.batteryPercent}%): switched to Push-to-Talk" else "Starting voice session..."
             )
         }
         if (currentPrefs.voiceSleepTimerMinutes > 0) {
@@ -281,7 +296,7 @@ class VoiceCoordinator(
         }
     }
 
-    fun closeVoiceSession() {
+    fun closeVoiceSession() = runOnMain {
         fillerJob?.cancel()
         cancelSleepTimer()
         stopSpeechOutput()
@@ -352,34 +367,36 @@ class VoiceCoordinator(
         }
     }
 
-    fun startListening() {
-        if (_state.value.isMuted || _state.value.isPausedByUser) return
+    fun startListening() = runOnMain {
+        if (_state.value.isMuted || _state.value.isPausedByUser) return@runOnMain
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            _state.update {
+                it.copy(
+                    phase = VoicePhase.ERROR,
+                    statusNote = "Microphone permission is required. Grant Microphone access and tap the orb."
+                )
+            }
+            return@runOnMain
+        }
         stopSpeechOutput()
         stopListeningInternal()
 
         val useOnDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+            runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }.getOrDefault(false)
+        val standardAvailable = runCatching { SpeechRecognizer.isRecognitionAvailable(context) }.getOrDefault(false)
 
-        val recognizer = try {
-            if (useOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-            } else if (SpeechRecognizer.isRecognitionAvailable(context)) {
-                SpeechRecognizer.createSpeechRecognizer(context)
-            } else {
-                _state.update {
-                    it.copy(phase = VoicePhase.ERROR, statusNote = "Speech recognition unavailable on this device.")
-                }
-                return
+        val preferOffline = useOnDevice || currentPrefs.offlineLockdownMode
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, currentPrefs.recognitionLanguageTag)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            if (preferOffline) {
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             }
-        } catch (e: Exception) {
-            _state.update {
-                it.copy(phase = VoicePhase.ERROR, statusNote = "Could not start recognizer: ${e.message}")
-            }
-            return
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
 
-        speechRecognizer = recognizer
-        recognizer.setRecognitionListener(object : RecognitionListener {
+        val listener = object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) {
                 _state.update {
                     it.copy(
@@ -400,11 +417,13 @@ class VoiceCoordinator(
             override fun onError(error: Int) {
                 val msg = mapRecognizerError(error)
                 stopListeningInternal()
-                val recoverable = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+                val recoverable = error == SpeechRecognizer.ERROR_NO_MATCH ||
+                    error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                    error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY
                 if (recoverable && _state.value.isVoiceModeOpen && !_state.value.isMuted) {
                     _state.update { it.copy(phase = VoicePhase.PAUSED, statusNote = "$msg · Tap orb to speak.") }
                 } else {
-                    _state.update { it.copy(phase = VoicePhase.ERROR, statusNote = msg) }
+                    _state.update { it.copy(phase = VoicePhase.ERROR, statusNote = "$msg · Tap orb to retry.") }
                 }
             }
 
@@ -421,7 +440,7 @@ class VoiceCoordinator(
                             statusNote = "Lily is thinking..."
                         )
                     }
-                    onFinalTranscriptCallback?.invoke(best)
+                    runCatching { onFinalTranscriptCallback?.invoke(best) }
                 } else {
                     _state.update { it.copy(phase = VoicePhase.PAUSED, statusNote = "Tap orb to speak.") }
                 }
@@ -435,21 +454,59 @@ class VoiceCoordinator(
             }
 
             override fun onEvent(eventType: Int, params: Bundle?) = Unit
-        })
-
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, currentPrefs.recognitionLanguageTag)
-            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
 
-        _state.update { it.copy(phase = VoicePhase.LISTENING, statusNote = "Initializing microphone...") }
-        recognizer.startListening(intent)
+        val candidates = buildList<Pair<String, () -> SpeechRecognizer>> {
+            if (useOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                add("on-device" to { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) })
+            }
+            if (standardAvailable) {
+                add("system" to { SpeechRecognizer.createSpeechRecognizer(context) })
+            }
+        }
+
+        if (candidates.isEmpty()) {
+            _state.update {
+                it.copy(
+                    phase = VoicePhase.ERROR,
+                    statusNote = "No Android speech recognition service is installed/enabled on this device."
+                )
+            }
+            return@runOnMain
+        }
+
+        var started = false
+        var lastError: Throwable? = null
+        for ((modeLabel, factory) in candidates) {
+            val candidate = runCatching { factory() }
+                .onFailure { lastError = it }
+                .getOrNull() ?: continue
+            val startResult = runCatching {
+                candidate.setRecognitionListener(listener)
+                _state.update { it.copy(phase = VoicePhase.LISTENING, statusNote = "Initializing microphone ($modeLabel)...") }
+                candidate.startListening(intent)
+            }
+            if (startResult.isSuccess) {
+                speechRecognizer = candidate
+                started = true
+                break
+            } else {
+                lastError = startResult.exceptionOrNull()
+                runCatching { candidate.destroy() }
+            }
+        }
+
+        if (!started) {
+            _state.update {
+                it.copy(
+                    phase = VoicePhase.ERROR,
+                    statusNote = "Could not start speech recognition: ${lastError?.message ?: "Service unavailable"}"
+                )
+            }
+        }
     }
 
-    fun onResponseStreamingStarted() {
+    fun onResponseStreamingStarted() = runOnMain {
         spokenLengthCursor = 0
         _state.update { it.copy(currentResponsePreview = "", phase = VoicePhase.PROCESSING) }
         fillerJob?.cancel()
@@ -463,10 +520,10 @@ class VoiceCoordinator(
         }
     }
 
-    fun onResponseTextChunk(accumulatedText: String, shouldSpeak: Boolean) {
+    fun onResponseTextChunk(accumulatedText: String, shouldSpeak: Boolean) = runOnMain {
         if (accumulatedText.isNotBlank()) fillerJob?.cancel()
         _state.update { it.copy(currentResponsePreview = accumulatedText) }
-        if (!shouldSpeak || !currentPrefs.ttsEnabled || !_state.value.ttsReady) return
+        if (!shouldSpeak || !currentPrefs.ttsEnabled || !_state.value.ttsReady) return@runOnMain
 
         val unspoken = accumulatedText.substring(spokenLengthCursor.coerceAtMost(accumulatedText.length))
         val boundaryIndex = findSentenceBoundary(unspoken)
@@ -477,12 +534,12 @@ class VoiceCoordinator(
         }
     }
 
-    fun onResponseCompleted(finalText: String, shouldSpeak: Boolean) {
+    fun onResponseCompleted(finalText: String, shouldSpeak: Boolean) = runOnMain {
         fillerJob?.cancel()
         _state.update { it.copy(currentResponsePreview = finalText) }
         if (!shouldSpeak || !currentPrefs.ttsEnabled || !_state.value.ttsReady) {
             _state.update { it.copy(phase = VoicePhase.PAUSED, statusNote = "Response ready. Tap orb to continue.") }
-            return
+            return@runOnMain
         }
 
         val remaining = if (spokenLengthCursor < finalText.length) {
@@ -522,7 +579,12 @@ class VoiceCoordinator(
         requestAudioFocus()
         val id = UUID.randomUUID().toString()
         activeUtterances.add(id)
-        textToSpeech?.speak(chunk, TextToSpeech.QUEUE_ADD, null, id)
+        val status = runCatching {
+            textToSpeech?.speak(chunk, TextToSpeech.QUEUE_ADD, null, id)
+        }.getOrDefault(TextToSpeech.ERROR)
+        if (status != TextToSpeech.SUCCESS) {
+            activeUtterances.remove(id)
+        }
     }
 
     private fun findSentenceBoundary(text: String): Int {
