@@ -1,0 +1,1018 @@
+# PROJECT LILY — MOBILE INTELLIGENCE, AUTONOMY, VOICE & SYSTEM RELIABILITY
+
+## DEVELOPMENT DIRECTIVE
+
+You are the existing development AI responsible for maintaining and developing Project Lily.
+
+Your task is to audit, repair, optimize and extend the existing implementation.
+
+This is an incremental development assignment, NOT a request to restart, rebuild or replace Project Lily.
+
+Preserve every existing working feature, architectural decision, security requirement and established functionality unless a change is technically necessary and justified.
+
+Inspect the actual repository before making changes. Do not assume that documented features are implemented or functional.
+
+The project must independently maintain its version information. Inspect the existing version-management implementation, determine the current version, and update it according to the project's established conventions whenever appropriate. Never hardcode an externally prescribed version number.
+
+---
+
+# 1. REPORTED REAL-DEVICE PROBLEMS
+
+The following problems have been encountered during actual testing on the Redmi 15.
+
+## A. Local intelligence and inference failures
+
+The integrated Qwen2.5-0.5B-Instruct Q4_K_M model exhibits:
+
+- Endless sequences of letters and characters.
+- Random characters from multiple unrelated languages.
+- Nonsensical multilingual responses.
+- Repetitive and looping output.
+- Poor understanding of ordinary user messages.
+- Responses unrelated to the user's actual input.
+- Uncontrolled generation that does not terminate correctly.
+
+Investigate and repair:
+- GGUF model loading.
+- Model architecture compatibility.
+- Tokenizer compatibility.
+- Chat template configuration.
+- Special-token handling.
+- Prompt construction.
+- Conversation history management.
+- JNI and native inference integration.
+- Sampling parameters.
+- EOS and stop-sequence handling.
+- UTF-8 decoding.
+- Streaming output handling.
+
+Do not assume the model itself is the only problem.
+
+## B. Autonomous Android operations are unreliable
+
+A real-world test was performed using the command:
+
+"Open YouTube."
+
+Lily took an excessively long time without completing the operation. The application eventually had to be force-stopped.
+
+This is a critical failure.
+
+Lily must be able to execute supported Android actions promptly and reliably.
+
+Investigate:
+- Natural-language command interpretation.
+- Intent recognition.
+- Action planning.
+- Tool selection.
+- Android intent execution.
+- Package discovery.
+- Application launch handling.
+- Accessibility integration, if already implemented.
+- Permission handling.
+- Asynchronous execution.
+- Deadlocks and blocking operations.
+- Infinite agent reasoning loops.
+- Tool execution timeouts.
+- Background task lifecycle.
+- Main-thread blocking.
+- Error propagation.
+
+A simple supported command such as opening YouTube must not require prolonged autonomous reasoning.
+
+The system must distinguish between:
+1. Understanding what the user wants.
+2. Determining the appropriate Android action.
+3. Executing the action.
+4. Verifying the result.
+5. Reporting completion or failure.
+
+For example:
+
+User: "Open YouTube."
+
+Expected execution:
+- Identify the application-launch action.
+- Resolve the YouTube package or launcher intent.
+- Execute the launch request.
+- Verify that Android accepted the launch request.
+- Return control to the user immediately.
+
+Do not wait indefinitely for YouTube to finish loading or for an activity to remain in the foreground.
+
+If YouTube is not installed, report that accurately.
+
+Do not claim that an action succeeded merely because it was requested.
+
+## C. Missing voice interaction system
+
+The current application does not provide the expected voice interaction capabilities.
+
+Missing features:
+- No usable voice-chat option.
+- No wake-word detection.
+- No text-to-speech.
+- No complete voice conversation workflow.
+
+These are essential capabilities for Lily and must be implemented.
+
+---
+
+# 2. CRITICAL PRIORITY: REPAIR THE INFERENCE ENGINE
+
+Before introducing additional intelligence features, make the existing local inference pipeline reliable.
+
+## 2.1 Model and tokenizer integrity
+
+- Validate GGUF metadata.
+- Validate model architecture.
+- Verify tokenizer vocabulary and special tokens.
+- Ensure tokenizer/model compatibility.
+- Verify the actual model chat template.
+- Detect unsupported architectures.
+- Provide meaningful model-loading errors.
+- Validate model configuration before activation.
+
+## 2.2 Conversation management
+
+Implement:
+- Correct role-based conversation formatting.
+- Model-specific chat templates.
+- System instruction management.
+- Conversation history preservation.
+- Context-window management.
+- Context truncation.
+- Conversation reset.
+- Proper handling of multilingual text.
+- Correct Unicode processing.
+
+## 2.3 Stable generation
+
+Implement:
+- Sensible sampling defaults.
+- Configurable temperature.
+- Top-k and top-p controls.
+- Repetition penalties.
+- Maximum output token limits.
+- EOS detection.
+- Stop-sequence handling.
+- Generation cancellation.
+- Generation timeout.
+- Resource cleanup.
+- Protection against concurrent inference corruption.
+
+## 2.4 Output processing
+
+- Correct UTF-8 decoding.
+- Safe streaming of partial tokens.
+- Correct handling of incomplete multibyte characters.
+- Detection of abnormal repetitive output.
+- Prevention of uncontrolled generation.
+- Preservation of legitimate multilingual responses.
+
+Never silently discard valid non-English output.
+
+---
+
+# 3. AUTONOMOUS ANDROID ACTION EXECUTION SYSTEM
+
+This is a mandatory core functionality, not an optional enhancement.
+
+Lily must become capable of understanding user requests and executing supported operations on Android.
+
+## 3.1 Natural-language command understanding
+
+Implement a reliable command interpretation layer that can identify:
+
+- Application launching.
+- Application navigation.
+- Web searches.
+- Opening websites.
+- Media playback requests.
+- Device settings requests.
+- Calendar operations.
+- Reminder operations.
+- Supported file operations.
+- Screen-reading requests.
+- Other registered Android tools.
+
+Do not depend entirely on an LLM to recognize simple deterministic commands.
+
+Use a hybrid architecture:
+- Deterministic command recognition for straightforward actions.
+- Local LLM reasoning for ambiguous or complex instructions.
+- Tool registry for available capabilities.
+- Permission checks before execution.
+
+For simple commands, bypass unnecessary multi-step reasoning.
+
+## 3.2 Android application control
+
+Implement reliable application launching.
+
+Examples:
+- Open YouTube.
+- Open Chrome.
+- Open Settings.
+- Open Gallery.
+- Open supported installed applications.
+
+Requirements:
+- Resolve installed applications.
+- Identify launchable activities.
+- Use Android package and intent mechanisms correctly.
+- Support deep links where appropriate.
+- Handle unavailable applications.
+- Handle missing permissions.
+- Provide execution feedback.
+- Prevent indefinite waiting.
+
+Opening an application must not depend on Accessibility Service when a standard Android launch intent is sufficient.
+
+Use Accessibility Service only for actions that genuinely require UI interaction and only after the user explicitly enables the service.
+
+## 3.3 Action execution lifecycle
+
+Every autonomous action must follow a managed lifecycle:
+
+1. Request received.
+2. Intent identified.
+3. Action validated.
+4. Permission verified.
+5. Action dispatched.
+6. Result received.
+7. Execution status updated.
+8. User notified.
+
+Implement explicit execution states:
+
+- QUEUED
+- PLANNING
+- RUNNING
+- WAITING
+- COMPLETED
+- FAILED
+- CANCELLED
+- TIMED_OUT
+
+Every action must have:
+- Unique task identifier.
+- Creation timestamp.
+- Execution deadline.
+- Cancellation mechanism.
+- Error details.
+- Result information.
+
+## 3.4 Prevent application freezing
+
+Critical requirements:
+
+- Never run inference on the Android main thread.
+- Never perform blocking tool execution on the UI thread.
+- Never wait indefinitely for external applications.
+- Never create uncontrolled recursive agent loops.
+- Implement execution timeouts.
+- Implement cancellation.
+- Implement concurrency limits.
+- Recover from native inference failures.
+- Release resources after task completion.
+- Ensure that a failed task cannot freeze the entire application.
+
+The user must always be able to access Lily's interface and cancel an active task.
+
+## 3.5 Autonomous task orchestration
+
+Introduce a structured task execution manager.
+
+It should support:
+- Task creation.
+- Task prioritization.
+- Task scheduling.
+- Task execution.
+- Task interruption.
+- Task cancellation.
+- Task recovery.
+- Task status tracking.
+- Task history.
+- Error reporting.
+
+Do not make every task depend on one continuously running LLM generation loop.
+
+Simple tasks should execute through registered tools without unnecessary reasoning.
+
+---
+
+# 4. VOICE CONVERSATION SYSTEM
+
+Implement a complete voice interaction interface.
+
+Voice must be a first-class interaction mode alongside text.
+
+## 4.1 Speech-to-text (STT)
+
+Implement microphone-based speech recognition.
+
+Requirements:
+- Microphone permission management.
+- Start and stop listening controls.
+- Partial transcription.
+- Final transcription.
+- Recognition error handling.
+- Silence detection.
+- Configurable recognition language.
+- Conversation interruption.
+- Speech recognition lifecycle management.
+
+Prioritize offline/on-device speech recognition to preserve Lily's privacy.
+
+If the selected Android speech recognition service requires network connectivity, clearly identify this limitation.
+
+Do not silently send private audio to third-party services.
+
+Provide a configurable recognition backend so different local STT engines can be integrated later.
+
+## 4.2 Voice conversation interface
+
+Create a dedicated voice-chat interface.
+
+It must include:
+
+- Start voice conversation.
+- Stop voice conversation.
+- Listening indicator.
+- Processing indicator.
+- Speaking indicator.
+- Transcription display.
+- Current response display.
+- Mute control.
+- Interrupt response control.
+- Return to text conversation.
+
+The interface must clearly distinguish between listening, processing and speaking.
+
+Support natural turn-taking.
+
+Avoid requiring the user to press the microphone button for every individual sentence when continuous conversation mode is enabled.
+
+## 4.3 Voice conversation lifecycle
+
+Implement a reliable sequence:
+
+1. Activate voice mode.
+2. Initialize speech recognition.
+3. Detect user speech.
+4. Convert speech to text.
+5. Send recognized text to Lily's conversation engine.
+6. Generate the response.
+7. Send the response to TTS.
+8. Play the generated speech.
+9. Return to listening mode.
+10. Continue until the user ends the session.
+
+Implement interruption handling so the user can speak while Lily is responding.
+
+Stop or pause TTS when new user speech is detected, according to the selected interaction mode.
+
+Avoid simultaneous uncontrolled microphone and speaker operations.
+
+## 4.4 Voice session persistence
+
+Support:
+- Session state management.
+- Temporary interruptions.
+- Audio focus handling.
+- Application lifecycle transitions.
+- Screen-off behavior where Android permits it.
+- Recovery after recognition errors.
+- Graceful session termination.
+
+Do not assume Android permits unlimited background microphone access.
+
+Use the appropriate foreground service type, microphone permissions, notifications and platform restrictions for the application's target Android version.
+
+---
+
+# 5. TEXT-TO-SPEECH SYSTEM
+
+Implement TTS so Lily can speak its responses.
+
+## 5.1 TTS requirements
+
+- Android TextToSpeech integration as an initial backend.
+- Voice initialization and availability checks.
+- Language selection.
+- Speech rate control.
+- Pitch control.
+- Queue management.
+- Speech interruption.
+- Stop and resume support where available.
+- Proper resource cleanup.
+
+Prioritize installed offline voices.
+
+Do not require paid TTS subscriptions.
+
+## 5.2 Streaming speech
+
+Where supported by the selected TTS backend:
+
+- Speak responses in manageable chunks.
+- Avoid waiting for the entire response before beginning speech.
+- Maintain sentence boundaries.
+- Avoid speaking partial or corrupted text.
+- Prevent duplicated speech.
+- Support immediate interruption.
+
+Keep text generation and speech playback asynchronous.
+
+## 5.3 Voice configuration
+
+Provide settings for:
+- Enable/disable TTS.
+- Preferred voice.
+- Preferred language.
+- Speech rate.
+- Pitch.
+- Automatic response playback.
+- Voice-chat mode.
+
+---
+
+# 6. WAKE-WORD DETECTION
+
+Implement a configurable wake-word system.
+
+Default wake phrase:
+
+"Hey Lily"
+
+The wake-word engine must support future customization.
+
+## 6.1 Requirements
+
+- Local wake-word detection.
+- Low-power operation.
+- Configurable sensitivity.
+- False-positive management.
+- Wake-word detection diagnostics.
+- Microphone lifecycle management.
+- User-controlled activation.
+- Clear listening status.
+- Immediate disable option.
+
+Prefer a lightweight on-device wake-word engine rather than continuously running the main LLM.
+
+Wake-word detection must operate independently of the main language model.
+
+## 6.2 Background operation
+
+Investigate the actual Android background execution restrictions.
+
+Implement a compliant foreground microphone service when necessary.
+
+Requirements:
+- Explicit microphone permission.
+- Appropriate foreground service declaration.
+- Persistent notification when required.
+- User-controlled enable/disable.
+- Battery-conscious operation.
+- Graceful recovery after service termination.
+- No hidden microphone operation.
+- No unauthorized recording or audio storage.
+
+Do not claim that wake-word detection works while the application is closed or the phone is locked unless it has been verified on the actual device and supported by Android's restrictions.
+
+If Android prevents a particular operating mode, explain the limitation and implement the best supported alternative.
+
+---
+
+# 7. AUTONOMOUS AGENT AND PLANNING SYSTEM
+
+Extend Lily's existing intelligence architecture with structured autonomous task execution.
+
+Implement:
+
+- Intent analysis.
+- Task decomposition.
+- Goal tracking.
+- Tool selection.
+- Tool execution.
+- Result verification.
+- Recovery planning.
+- Task continuation.
+- Context preservation.
+- User approval gates.
+
+Complex requests should be decomposed into manageable tasks.
+
+Simple commands should not trigger unnecessarily complicated plans.
+
+The agent must know when to:
+- Execute immediately.
+- Ask for clarification.
+- Request permission.
+- Report failure.
+- Continue a background task.
+- Stop an operation.
+
+Never let an autonomous agent run indefinitely.
+
+## 7.1 Background task execution and continuity
+
+Implement background task support for operations that legitimately require extended execution.
+
+Requirements:
+- Persistent task state.
+- Task checkpoints.
+- Execution status.
+- Recovery after process interruption where possible.
+- Cancellation.
+- Retry policies.
+- Resource management.
+- User notifications.
+- Task history.
+
+Use Android WorkManager, foreground services or other appropriate mechanisms according to the actual task requirements.
+
+Do not use WorkManager as a substitute for immediate interactive actions.
+
+---
+
+# 8. VISUAL INTELLIGENCE AND SCREEN UNDERSTANDING
+
+Extend the existing architecture to support:
+
+- Screenshot capture through authorized Android mechanisms.
+- Screen-content analysis.
+- OCR.
+- UI element identification.
+- Screen context extraction.
+- Visual question answering through a compatible vision model.
+- Accessibility-node inspection when explicitly enabled.
+- Visual guidance.
+- Context-aware UI interaction.
+
+Separate visual perception from the primary text-only language model.
+
+Do not assume the existing Qwen2.5-0.5B text model can process images.
+
+Implement model capability detection and a modular vision backend.
+
+Respect Android screen-capture consent requirements and sensitive-screen restrictions.
+
+---
+
+# 9. ADVANCED MEMORY AND LEARNING
+
+Improve Lily's existing memory system.
+
+Implement:
+
+- Short-term conversation memory.
+- Long-term user-approved memory.
+- Task memory.
+- Context retrieval.
+- Memory prioritization.
+- Memory updating.
+- Duplicate detection.
+- Memory correction.
+- Memory deletion.
+- Memory provenance.
+- User-controlled privacy settings.
+
+Memory must not be confused with raw conversation history.
+
+The system should retrieve relevant information without unnecessarily loading the entire history into every prompt.
+
+Never silently convert private conversation content into persistent memory without the appropriate user consent.
+
+---
+
+# 10. PROACTIVE INTELLIGENCE
+
+Introduce user-controlled proactive capabilities.
+
+Examples:
+- Reminders.
+- Scheduled tasks.
+- Task completion notifications.
+- Interrupted-task notifications.
+- Relevant follow-up suggestions.
+- Monitoring explicitly configured conditions.
+- Reporting important task failures.
+
+Proactive behavior must be configurable.
+
+Do not create notifications or initiate device actions without appropriate authorization.
+
+Avoid unnecessary background polling and battery consumption.
+
+---
+
+# 11. MULTI-AGENT ORCHESTRATION
+
+Build on the existing architecture rather than introducing an unnecessary organizational hierarchy.
+
+Where useful, support specialized agents for:
+
+- Conversation.
+- Planning.
+- Android actions.
+- Research.
+- Memory retrieval.
+- Visual understanding.
+- Task monitoring.
+
+Implement a central orchestrator with:
+
+- Shared task state.
+- Controlled tool access.
+- Execution limits.
+- Result validation.
+- Error handling.
+- Cancellation propagation.
+
+Do not run multiple language models simultaneously unless hardware and task requirements justify it.
+
+Agents must not independently bypass permissions or security controls.
+
+---
+
+# 12. MODEL AND INFERENCE COMPATIBILITY MANAGER
+
+Implement a model compatibility registry.
+
+Track:
+- Model identifier.
+- Architecture.
+- GGUF metadata.
+- Tokenizer.
+- Chat template.
+- Quantization.
+- Context length.
+- Inference engine compatibility.
+- Memory requirements.
+- Vision capability.
+- Tool-calling capability.
+- Known limitations.
+
+Do not assume every GGUF works with every llama.cpp build.
+
+The existing Qwen2.5-0.5B-Instruct model must be evaluated after repairing the inference pipeline.
+
+Then evaluate alternative lightweight models using reproducible benchmarks.
+
+Do not select models based on parameter count alone.
+
+---
+
+# 13. DIAGNOSTICS AND MONITORING
+
+Implement centralized diagnostics.
+
+Track:
+- Inference latency.
+- First-token latency.
+- Tokens per second.
+- Model loading time.
+- Memory consumption.
+- CPU utilization where available.
+- Thermal status.
+- STT initialization and recognition errors.
+- TTS initialization and playback errors.
+- Wake-word detection status.
+- Task execution duration.
+- Tool execution failures.
+- Agent timeout events.
+- Background service state.
+
+Provide a diagnostic screen in Lily.
+
+Diagnostics must not expose private conversation content by default.
+
+---
+
+# 14. REDMI 15 HARDWARE OPTIMIZATION
+
+Target device:
+
+- Redmi 15.
+- Snapdragon 685.
+- 8 GB RAM.
+- 256 GB storage.
+- Android 16.
+
+Optimize the application for this hardware.
+
+Priorities:
+
+1. Stable operation.
+2. Responsive user interface.
+3. Reliable voice interaction.
+4. Fast execution of simple Android actions.
+5. Efficient local inference.
+6. Low memory consumption.
+7. Thermal stability.
+8. Battery efficiency.
+9. Reliable background task management.
+
+Do not promise a particular tokens-per-second rate without actual benchmarks.
+
+Prevent inference and background operations from exhausting system resources.
+
+The application must remain responsive while an agent task or inference request is running.
+
+---
+
+# 15. SECURITY AND PRIVACY
+
+Preserve Lily's local-first and privacy-oriented architecture.
+
+Requirements:
+
+- Local inference by default.
+- Explicit permissions.
+- Least-privilege tool access.
+- Secure local storage.
+- No unauthorized audio recording.
+- No hidden background microphone access.
+- No unnecessary transmission of user content.
+- User-controlled memory.
+- User-controlled background services.
+- Confirmation for sensitive or irreversible actions.
+- Transparent task and permission status.
+
+Do not bypass Android security restrictions to obtain automation capabilities.
+
+---
+
+# 16. AUTOMATED TESTING AND ACCEPTANCE CRITERIA
+
+Create automated tests for all critical functionality.
+
+## A. Inference tests
+
+- Model loading.
+- Tokenizer consistency.
+- Chat-template correctness.
+- English conversation.
+- Bengali conversation.
+- Sylheti text handling.
+- Unicode decoding.
+- Conversation history.
+- Long-context handling.
+- Repetitive generation.
+- EOS detection.
+- Cancellation.
+- Consecutive conversations.
+- Memory exhaustion.
+
+## B. Autonomy tests
+
+Test the following actual commands:
+
+1. "Open YouTube."
+2. "Open Chrome."
+3. "Open Settings."
+4. "Open YouTube and search for a specified video."
+5. "Cancel the current task."
+6. "Tell me whether the application opened successfully."
+
+Verify:
+- Correct intent recognition.
+- Correct tool selection.
+- Successful Android action dispatch.
+- No UI freezing.
+- No infinite waiting.
+- Correct result reporting.
+- Correct timeout behavior.
+
+For actions requiring UI interaction, verify the necessary permission and accessibility configuration.
+
+## C. Voice tests
+
+- Microphone permission.
+- Speech recognition initialization.
+- English speech recognition.
+- Bengali speech recognition where supported.
+- Transcription accuracy.
+- TTS initialization.
+- TTS playback.
+- Speech interruption.
+- Voice session continuity.
+- Audio focus.
+- Microphone release.
+- Recovery after errors.
+
+## D. Wake-word tests
+
+- Wake-word recognition.
+- False-positive behavior.
+- Background operation.
+- Battery consumption.
+- Screen-off behavior where supported.
+- Service termination.
+- Service recovery.
+- Manual disable.
+- Microphone privacy behavior.
+
+## E. Background task tests
+
+- Task creation.
+- Task execution.
+- Task cancellation.
+- Task interruption.
+- Process termination.
+- Task recovery.
+- Notification behavior.
+- Resource cleanup.
+
+---
+
+# 17. IMPLEMENTATION WORKFLOW
+
+Work in the following order.
+
+## PHASE 1 — FULL REPOSITORY AUDIT
+
+Inspect:
+- Complete project tree.
+- Existing architecture.
+- Kotlin implementation.
+- JNI bridge.
+- Native inference engine.
+- Model management.
+- Tool registry.
+- Agent implementation.
+- Android permissions.
+- Accessibility integration.
+- Background services.
+- Voice-related components.
+- Memory implementation.
+- Existing tests.
+
+Identify which features are:
+- Fully implemented.
+- Partially implemented.
+- Present but non-functional.
+- Missing entirely.
+
+Produce a root-cause and implementation report.
+
+## PHASE 2 — REPAIR CRITICAL FAILURES
+
+Prioritize:
+1. Unstable model output.
+2. Incorrect tokenizer or chat formatting.
+3. JNI/native inference problems.
+4. Infinite generation.
+5. Android action execution delays.
+6. Main-thread blocking.
+7. Application freezing.
+
+## PHASE 3 — RESTORE CORE AUTONOMY
+
+Implement:
+- Deterministic command recognition.
+- Android application launching.
+- Tool execution manager.
+- Task lifecycle management.
+- Execution timeouts.
+- Cancellation.
+- Result verification.
+
+Verify the "Open YouTube" test before moving forward.
+
+## PHASE 4 — IMPLEMENT VOICE
+
+Implement:
+- STT.
+- TTS.
+- Voice-chat interface.
+- Voice conversation lifecycle.
+- Audio interruption.
+- Wake-word detection.
+- Background microphone service where supported.
+
+## PHASE 5 — INTELLIGENCE EXPANSION
+
+Implement and integrate:
+- Autonomous planning.
+- Background task continuity.
+- Visual intelligence.
+- Advanced memory.
+- Proactive intelligence.
+- Multi-agent orchestration.
+
+## PHASE 6 — DEVICE OPTIMIZATION
+
+Test on actual hardware.
+
+Measure:
+- Memory.
+- CPU.
+- Thermal behavior.
+- Latency.
+- Generation speed.
+- Battery consumption.
+- Voice responsiveness.
+- Application responsiveness.
+
+## PHASE 7 — FINAL VERIFICATION
+
+Run all automated tests.
+
+Build the Android application.
+
+Test actual functionality on the Redmi 15.
+
+Update documentation, changelog and the project's independently maintained version information.
+
+---
+
+# 18. DEVELOPMENT RULES
+
+These rules are mandatory.
+
+1. Never restart Project Lily from scratch.
+2. Never discard existing working functionality.
+3. Never assume a feature works because its class or interface exists.
+4. Never implement fake or placeholder functionality and report it as complete.
+5. Never block the Android main thread with inference, voice processing or autonomous execution.
+6. Never allow uncontrolled agent loops.
+7. Never wait indefinitely for Android applications or external activities.
+8. Never claim successful execution without appropriate verification.
+9. Never silently downgrade model quality to conceal inference failures.
+10. Never add unnecessary paid services or cloud dependencies.
+11. Never bypass Android permission requirements.
+12. Never introduce duplicate modules without technical justification.
+13. Maintain modular, maintainable and testable code.
+14. Update documentation alongside implementation.
+15. Maintain project versioning independently using existing project conventions.
+16. If a feature cannot be implemented on the target Android version, document the limitation and provide the best supported implementation.
+17. If a major architectural change is necessary, explain the reason and migration plan.
+18. Keep the application usable during long-running operations.
+19. Every new capability must have a defined failure-handling mechanism.
+20. Report actual test results rather than theoretical success.
+
+---
+
+# 19. FINAL DELIVERY REPORT
+
+After implementation, provide:
+
+1. Complete repository audit findings.
+2. Identified root causes.
+3. Inference problems fixed.
+4. Autonomous execution problems fixed.
+5. Voice features implemented.
+6. Wake-word implementation details.
+7. TTS and STT backend details.
+8. Background execution architecture.
+9. New features implemented.
+10. Files created.
+11. Files modified.
+12. Dependencies added or changed.
+13. Android permission changes.
+14. Build results.
+15. Automated test results.
+16. Actual device test results.
+17. Performance measurements.
+18. Remaining limitations.
+19. Recommended next steps.
+
+Clearly distinguish between:
+- Implemented.
+- Built successfully.
+- Tested automatically.
+- Verified on the actual device.
+- Not yet verified.
+
+---
+
+# FINAL OBJECTIVE
+
+Transform the existing Project Lily Android application into a reliable, autonomous, voice-enabled, local-first AI assistant.
+
+Lily must be capable of:
+
+- Understanding ordinary user messages.
+- Maintaining coherent conversations.
+- Speaking its responses.
+- Understanding spoken instructions.
+- Responding to its configured wake word when supported.
+- Executing supported Android actions.
+- Opening applications without freezing.
+- Managing autonomous tasks.
+- Continuing eligible background operations.
+- Understanding screen content through authorized visual capabilities.
+- Maintaining useful long-term memory.
+- Performing proactive tasks with user authorization.
+- Recovering from errors.
+- Remaining responsive on resource-constrained mobile hardware.
+
+The goal is not simply to make a chatbot that generates text.
+
+The goal is to make Lily a functioning mobile AI assistant that can understand, communicate, plan, execute, monitor and recover.
+
+**Start by auditing the existing implementation. Fix the demonstrated failures first. Then implement the missing capabilities incrementally without destroying existing working functionality.**

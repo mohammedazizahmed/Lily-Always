@@ -1,0 +1,1274 @@
+# PROJECT LILY — MASTER DEVELOPMENT PROMPT
+
+Version: 2.2.0
+Release: Autonomous Intelligence and Capability Expansion
+Previous version: 2.1.0
+Date: December 10, 2026
+Development strategy: Incremental upgrade of the existing implementation.
+
+---
+
+# PART I — EXISTING PROJECT UPDATE DIRECTIVE
+
+## 1. IMPORTANT: YOU ARE ALREADY DEVELOPING PROJECT LILY
+
+This is an updated master development specification, NOT a request to create a new project.
+
+You must continue developing the existing Project Lily implementation.
+
+Before changing anything:
+
+1. Inspect the existing repository and project structure.
+2. Examine the current architecture and implemented functionality.
+3. Review existing documentation and technical decisions.
+4. Identify completed, partially completed, missing, and conflicting requirements.
+5. Compare the existing implementation against this v2.2.0 specification.
+6. Prepare an incremental implementation plan.
+
+### Mandatory preservation rules
+
+- Do not restart the project.
+- Do not rebuild functioning components unnecessarily.
+- Do not delete working functionality.
+- Do not discard existing user data, settings, memory, or configurations.
+- Do not replace functioning technologies without a technical justification.
+- Preserve backward compatibility wherever practical.
+- Reuse existing components whenever appropriate.
+- Resolve architectural conflicts carefully.
+- Do not implement duplicate functionality.
+
+If an existing feature already satisfies the updated requirement, retain it.
+
+If an architectural change is necessary, explain why and identify the affected components before making disruptive changes.
+
+### Required initial response
+
+Before substantial implementation, report:
+
+A. Existing implementation assessment:
+- Already implemented.
+- Partially implemented.
+- Not implemented.
+- Conflicting or incompatible.
+
+B. Proposed changes:
+- Affected components.
+- Architectural implications.
+- Dependencies.
+- Technical risks.
+
+C. Implementation strategy:
+- Implementation sequence.
+- Preservation strategy.
+- Testing approach.
+
+Then proceed with implementation unless an essential architectural decision requires discussion.
+
+---
+
+# PART II — PROJECT VISION
+
+## 2. What Project Lily Is
+
+Project Lily is a personal AI companion designed to become an independent, model-agnostic, privacy-first autonomous AI system.
+
+Lily should behave like an intelligent personal companion rather than a conventional chatbot.
+
+Its long-term objectives include:
+
+- Natural conversations.
+- Local AI inference.
+- Persistent contextual memory.
+- Autonomous planning and execution.
+- Android application automation without root.
+- Screen understanding and OCR.
+- Voice interaction.
+- Background task execution.
+- Proactive assistance.
+- Multiple cooperating agents.
+- Specialized model selection.
+- Extensible skills and plugins.
+- Desktop and browser automation.
+- Secure remote communication.
+- Device monitoring.
+- Continuous operational improvement.
+
+Lily must be useful immediately after installation and become more capable as additional models, hardware, and capabilities are introduced.
+
+---
+
+# PART III — CORE ARCHITECTURE
+
+## 3. Three Independent Architectural Components
+
+Maintain three independent but interconnected components.
+
+### A. Lily Core — Permanent Control and Intelligence Infrastructure
+
+Lily Core owns the application's operational identity.
+
+Responsibilities:
+
+- Application lifecycle.
+- Conversation management.
+- Persistent memory.
+- User preferences.
+- Task scheduling.
+- Agent orchestration.
+- Tool registry.
+- Skill management.
+- Permission management.
+- Security policies.
+- Execution monitoring.
+- Model management.
+- Device capability detection.
+- Background task coordination.
+- Error recovery.
+- Project-state management.
+
+Lily Core must function independently of any particular LLM.
+
+### B. Brain Engine — Interchangeable Intelligence
+
+The Brain Engine connects Lily Core to different intelligence providers.
+
+It must support:
+
+- Built-in lightweight local conversational model.
+- User-imported local LLMs.
+- Compatible specialized local models.
+- Multiple inference runtimes.
+- Optional external AI providers with explicit authorization.
+
+Responsibilities:
+
+- Inference.
+- Context management.
+- Structured output.
+- Tool-call generation.
+- Streaming responses.
+- Cancellation.
+- Model switching.
+- Model routing.
+- Failure detection.
+- Fallback management.
+
+Never tightly couple Lily Core to one model, model family, inference runtime, or vendor.
+
+### C. Capability System — Tools and Automation
+
+This component provides Lily with practical capabilities.
+
+Potential capabilities:
+
+- Android application launching.
+- Android UI automation.
+- Accessibility-based interaction.
+- Screen reading.
+- OCR.
+- Notifications.
+- Calendar operations.
+- Reminders.
+- Browser automation.
+- Web search.
+- File operations.
+- Voice processing.
+- Camera-assisted guidance.
+- Device monitoring.
+- Remote communication.
+- Desktop automation.
+
+Every capability must have a defined interface, permission requirements, execution status, and error-handling mechanism.
+
+---
+
+# PART IV — BUILT-IN BASIC BRAIN
+
+## 4. Mandatory Default Intelligence
+
+Lily must be functional immediately after installation.
+
+The user must not need to import an advanced LLM before using Lily.
+
+The default brain must combine three layers.
+
+### Layer 1: Lightweight Conversational Intelligence
+
+Bundle a genuinely usable, quantized, mobile-compatible local language model.
+
+It should support:
+
+- Natural-language conversations.
+- Basic questions.
+- Instruction understanding.
+- Intent recognition.
+- Contextual responses.
+- Simple reasoning.
+- Basic conversation continuity.
+- Offline inference.
+
+If bundling directly creates excessive application size, implement a reliable first-run local installation mechanism.
+
+The user must not have to manually search for a model to make Lily functional.
+
+### Layer 2: Deterministic Reasoning and Orchestration
+
+Use reliable deterministic logic for:
+
+- Intent routing.
+- Command validation.
+- Workflow execution.
+- Task scheduling.
+- Permission verification.
+- Tool selection.
+- Memory operations.
+- Structured processing.
+- Error recovery.
+
+Do not depend on an LLM for operations that can be performed more reliably through deterministic logic.
+
+### Layer 3: Automation Engine
+
+The built-in brain must be able to request supported operations through Lily Core.
+
+Example:
+
+User: "Open YouTube and search for local AI assistants."
+
+Expected workflow:
+
+1. Understand the instruction.
+2. Identify the required operation.
+3. Check permissions.
+4. Prepare an execution plan.
+5. Execute the authorized operation.
+6. Observe the result where supported.
+7. Report success or failure accurately.
+
+The built-in brain must support basic automation from the initial installation.
+
+---
+
+# PART V — ADVANCED MODEL MANAGEMENT
+
+## 5. User-Imported Local LLMs
+
+Create a Brain Management interface.
+
+The user must be able to:
+
+- Browse internal storage.
+- Import compatible model files.
+- Validate model integrity.
+- Verify architecture compatibility.
+- Check tokenizer and configuration requirements.
+- Load models.
+- Unload models.
+- Activate models as the primary brain.
+- Switch between models.
+- Remove imported models.
+- Display the active model.
+- Display model loading and inference status.
+- Display available memory and compatibility information where possible.
+
+Loading a model and activating it as the primary brain must remain separate operations.
+
+Remember the selected primary brain across application restarts.
+
+Do not assume all GGUF, ONNX, or other model formats are interchangeable.
+
+Use appropriate inference adapters.
+
+## 6. Automatic Fallback
+
+The built-in brain must always remain available.
+
+If an advanced model is:
+
+- Missing.
+- Damaged.
+- Incompatible.
+- Unable to initialize.
+- Crashed.
+- Removed.
+
+Lily must recover to its built-in brain.
+
+Preserve memory, conversation history, settings, and tasks.
+
+---
+
+# PART VI — AUTONOMOUS INTELLIGENCE
+
+## 7. Autonomous Agent and Planning System
+
+NEW IN v2.2.0
+
+Lily must eventually be capable of receiving high-level goals and independently organizing and executing the required work.
+
+It must not be restricted to responding to one instruction at a time.
+
+### Required capabilities
+
+- Understand high-level objectives.
+- Break objectives into smaller tasks.
+- Identify dependencies.
+- Create execution plans.
+- Prioritize tasks.
+- Select appropriate tools and agents.
+- Execute authorized operations.
+- Observe execution results.
+- Evaluate whether objectives were achieved.
+- Detect failures.
+- Retry or select alternative approaches.
+- Save execution progress.
+- Resume interrupted tasks.
+- Report completion and remaining work.
+
+### Example
+
+User: "Research how I can automate my print-on-demand business without spending money."
+
+Lily should be able to:
+
+1. Understand the objective.
+2. Research relevant platforms and methods.
+3. Identify available tools.
+4. Develop a practical plan.
+5. Execute permitted research and setup tasks.
+6. Save useful findings.
+7. Identify limitations.
+8. Report progress and results.
+
+Do not claim that Lily can perform actions requiring unavailable permissions or services.
+
+### Autonomous execution boundaries
+
+Implement configurable autonomy levels:
+
+- Advisory: Lily recommends actions.
+- Assisted: Lily prepares actions and requests confirmation.
+- Authorized execution: Lily executes permitted low-risk tasks.
+- Supervised autonomy: Lily executes longer workflows while observing defined safety boundaries.
+
+Require confirmation for sensitive, irreversible, financial, security-critical, or externally consequential actions.
+
+Never allow an autonomous agent to bypass Lily Core permissions.
+
+---
+
+## 8. Background Task Execution and Continuity
+
+NEW IN v2.2.0
+
+Lily must support background work without making the conversational interface unresponsive.
+
+### Required capabilities
+
+- Persistent task queue.
+- Task priorities.
+- Task execution states.
+- Background processing.
+- Execution checkpoints.
+- Pause and resume.
+- Cancellation.
+- Retry management.
+- Failure recovery.
+- Task history.
+- Progress reporting.
+- Completion notifications.
+- Resource-aware scheduling.
+
+### Task lifecycle
+
+Each task should have identifiable states:
+
+- Created.
+- Pending.
+- Running.
+- Paused.
+- Waiting for permission.
+- Waiting for a dependency.
+- Completed.
+- Failed.
+- Cancelled.
+
+### Continuity requirements
+
+Tasks should survive application restarts and recover from process termination wherever Android permits.
+
+Use appropriate persistent scheduling and background execution mechanisms.
+
+Respect Android background execution restrictions and battery policies.
+
+Do not promise uninterrupted execution when Android or the operating system prevents it.
+
+### Conversation priority
+
+Conversational responsiveness must receive high priority.
+
+Background tasks must not consume all available memory, CPU resources, or inference capacity.
+
+Provide controls to prioritize conversations over background workloads.
+
+---
+
+## 9. Visual Intelligence and Screen Understanding
+
+NEW IN v2.2.0
+
+Lily must eventually understand visual information from the device.
+
+### Initial Android capabilities
+
+- Screenshot acquisition where permitted.
+- OCR.
+- Text extraction.
+- UI element identification.
+- Screen-content analysis.
+- Basic visual guidance.
+- Screen-change detection.
+- UI-state interpretation.
+- Error-message recognition.
+
+### Advanced capabilities
+
+Prepare for VLM integration.
+
+A visual model should be able to interpret:
+
+- Application interfaces.
+- Images.
+- Diagrams.
+- Charts.
+- Screenshots.
+- Visual instructions.
+- Complex UI layouts.
+
+### Architecture
+
+Keep visual processing modular.
+
+Use lightweight OCR and Android accessibility information for basic tasks.
+
+Allow more capable VLMs to run on a connected desktop host in the future.
+
+Do not require a large VLM on the target phone.
+
+### Privacy
+
+Screen contents must be processed locally wherever practical.
+
+Require appropriate user permissions.
+
+Do not silently capture or transmit sensitive screen contents.
+
+---
+
+## 10. Advanced Memory and Learning
+
+NEW IN v2.2.0
+
+Lily must have a memory system that grows more useful over time without becoming dependent on a particular LLM.
+
+### Memory categories
+
+- User preferences.
+- Important personal context.
+- Conversation history.
+- Ongoing tasks.
+- Project information.
+- Operational knowledge.
+- Learned workflows.
+- Temporary context.
+- Agent execution history.
+
+### Advanced memory functionality
+
+- Semantic retrieval.
+- Keyword retrieval.
+- Contextual memory selection.
+- Memory prioritization.
+- Duplicate detection.
+- Memory consolidation.
+- Memory updates.
+- User-approved learning.
+- Memory export.
+- Memory deletion.
+- Backup and restoration.
+
+### Learning behavior
+
+Lily should identify recurring workflows and preferences.
+
+Example:
+
+If the user repeatedly requests a particular format for reports, Lily may identify the pattern and offer to save it as a preference.
+
+Do not silently convert every conversation into permanent memory.
+
+Allow the user to review and control persistent information.
+
+### Model independence
+
+Changing the active LLM must not erase memories or change Lily's operational identity.
+
+---
+
+## 11. Proactive Intelligence
+
+NEW IN v2.2.0
+
+Lily should eventually be capable of identifying situations where assistance is useful without waiting for a direct instruction.
+
+### Potential capabilities
+
+- Remind the user about unfinished tasks.
+- Identify overdue tasks.
+- Monitor authorized activities.
+- Detect task failures.
+- Notify the user about important events.
+- Identify recurring problems.
+- Suggest workflow improvements.
+- Provide scheduled summaries.
+- Recognize relevant contextual triggers.
+
+### Proactive behavior boundaries
+
+- Respect user-defined quiet hours.
+- Avoid unnecessary notifications.
+- Do not continuously monitor unrelated activities.
+- Respect privacy and permissions.
+- Do not perform consequential actions without authorization.
+- Provide controls to disable proactive behavior.
+- Explain why a notification or suggestion was generated.
+
+Proactive intelligence must be useful rather than intrusive.
+
+---
+
+# PART VII — MULTI-AGENT INTELLIGENCE
+
+## 12. Multi-Agent Orchestration
+
+NEW IN v2.2.0
+
+Design an extensible multi-agent system.
+
+Lily should eventually be capable of delegating specialized tasks to independent agents.
+
+Potential agent roles include:
+
+- Research agent.
+- Planning agent.
+- Coding agent.
+- Automation agent.
+- Visual analysis agent.
+- Memory agent.
+- Monitoring agent.
+- Verification agent.
+
+These are functional roles, not mandatory organizational hierarchies.
+
+### Required architecture
+
+Implement:
+
+- Agent registry.
+- Agent capability definitions.
+- Task delegation.
+- Shared task context.
+- Controlled memory access.
+- Inter-agent communication.
+- Result aggregation.
+- Conflict detection.
+- Execution monitoring.
+- Failure recovery.
+- Agent lifecycle management.
+
+### Coordination
+
+Lily Core remains the central authority.
+
+Agents must not independently bypass permissions or security policies.
+
+Agents should communicate through defined interfaces rather than uncontrolled direct access to one another's internal state.
+
+### Resource management
+
+Do not run every agent simultaneously.
+
+Schedule agents according to task requirements, available hardware, memory, and processing capacity.
+
+Prefer sequential or controlled parallel execution when resources are limited.
+
+---
+
+# PART VIII — INTELLIGENT MODEL MANAGEMENT
+
+## 13. Model Routing and Specialized Inference
+
+NEW IN v2.2.0
+
+Do not assume one model must handle every task.
+
+Implement a model-routing architecture.
+
+### Potential model categories
+
+- Conversational LLM.
+- Reasoning LLM.
+- Lightweight instruction model.
+- Vision-language model.
+- Speech recognition model.
+- Text-to-speech model.
+- Embedding model.
+- OCR engine.
+
+### Routing responsibilities
+
+Lily should select appropriate models according to:
+
+- Task type.
+- Model capabilities.
+- Available hardware.
+- Memory requirements.
+- Response latency.
+- Accuracy requirements.
+- Model availability.
+- Privacy requirements.
+- User preferences.
+
+### Example
+
+Task — Preferred engine:
+
+- Simple conversation — Lightweight LLM.
+- Complex planning — Stronger reasoning LLM.
+- Screen understanding — OCR or VLM.
+- Voice recognition — Speech model.
+- Memory retrieval — Search and embedding engine.
+- Simple app command — Deterministic intent routing.
+
+### Important requirements
+
+- Model routing must be configurable.
+- The user should be able to override automatic selections.
+- Avoid loading multiple large models unnecessarily.
+- Support model unloading after tasks.
+- Maintain context when switching inference providers.
+- Provide fallback when a specialized model is unavailable.
+- Do not assume that model size alone determines capability.
+
+The routing system must operate through the Brain Engine, not through hardcoded dependencies in Lily Core.
+
+---
+
+# PART IX — EXTENSIBILITY
+
+## 14. Plugin and Skill Architecture
+
+NEW IN v2.2.0
+
+Lily must be extensible without requiring a complete application rebuild whenever a new capability is introduced.
+
+Implement a modular skill and plugin system.
+
+### Skill architecture
+
+A skill represents a defined capability or workflow.
+
+Examples:
+
+- Web research.
+- File management.
+- Calendar management.
+- POD business automation.
+- Device monitoring.
+- Document analysis.
+- Browser automation.
+
+### Plugin architecture
+
+Plugins may provide additional tools, services, or integrations.
+
+### Required functionality
+
+- Skill registry.
+- Plugin registry.
+- Installation and registration.
+- Capability discovery.
+- Version management.
+- Dependency checking.
+- Enable and disable controls.
+- Permission management.
+- Uninstallation.
+- Error isolation.
+- Execution logging.
+- Compatibility validation.
+
+### Security requirements
+
+Every skill and plugin must have an explicit permission model.
+
+Use least-privilege access.
+
+Do not allow newly installed plugins to obtain unrestricted access to files, memory, device controls, or network resources.
+
+Validate plugin manifests and dependencies.
+
+Treat external plugin instructions and retrieved content as untrusted input.
+
+Support local skills that do not require internet access.
+
+Do not make third-party plugins mandatory for core functionality.
+
+---
+
+# PART X — PROJECT CONTINUITY AND RELIABILITY
+
+## 15. Persistent Project-State Documentation
+
+NEW IN v2.2.0
+
+Maintain a persistent project-state document within the existing repository.
+
+Suggested filename:
+
+PROJECT_STATE.md
+
+If an equivalent document already exists, update it instead of creating a duplicate.
+
+### Required contents
+
+1. Project identity and current version.
+2. Current architecture.
+3. Implemented components.
+4. Partially implemented components.
+5. Missing functionality.
+6. Known bugs.
+7. Dependencies and versions.
+8. Model and inference configurations.
+9. Important architectural decisions.
+10. Database and storage structure.
+11. Permission requirements.
+12. Current development milestone.
+13. Recent implementation changes.
+14. Test results.
+15. Known technical limitations.
+16. Next recommended development actions.
+
+### Development continuity
+
+At the end of each substantial development session:
+
+- Update project state.
+- Record completed work.
+- Record incomplete work.
+- Record unresolved issues.
+- Record relevant technical decisions.
+- Identify the next logical development step.
+
+At the beginning of a new development session:
+
+1. Inspect PROJECT_STATE.md.
+2. Verify its accuracy against the actual repository.
+3. Inspect relevant code and documentation.
+4. Resume from the real implementation state.
+
+Do not trust outdated documentation without checking the source code.
+
+### Change tracking
+
+Maintain a meaningful development history.
+
+Prefer the existing Git workflow when available.
+
+Do not overwrite or discard existing user changes.
+
+---
+
+## 16. Self-Diagnostics and Recovery
+
+NEW IN v2.2.0
+
+Lily must eventually be able to identify and report problems within its own operation.
+
+### Diagnostic capabilities
+
+Monitor relevant components:
+
+- Lily Core.
+- Brain Engine.
+- Model availability.
+- Inference runtime.
+- Memory subsystem.
+- Background task scheduler.
+- Agent orchestration.
+- Plugin system.
+- Automation engine.
+- Storage.
+- Network connectivity.
+- Device resource consumption.
+
+### Health checks
+
+Provide component health states such as:
+
+- Healthy.
+- Degraded.
+- Unavailable.
+- Recovering.
+- Failed.
+
+### Recovery capabilities
+
+Where safe and supported:
+
+- Restart failed components.
+- Reload unavailable models.
+- Restore the built-in brain.
+- Resume recoverable tasks.
+- Retry transient failures.
+- Release unnecessary resources.
+- Detect corrupted or incomplete task state.
+- Preserve diagnostic information.
+
+### Reporting
+
+When a failure occurs, Lily should explain:
+
+- Which component failed.
+- What happened.
+- Whether the failure affected other functions.
+- Whether recovery succeeded.
+- What action the user may need to take.
+
+### Safety
+
+Self-recovery must never bypass permissions, disable security controls, or perform destructive repairs without authorization.
+
+Maintain useful diagnostic logs without unnecessarily collecting sensitive information.
+
+---
+
+# PART XI — ANDROID AND HARDWARE REQUIREMENTS
+
+## 17. Android-First Development
+
+Initial target device:
+
+- Redmi 15.
+- 8 GB RAM.
+- 256 GB storage.
+- Snapdragon 685.
+- Root access not assumed.
+
+Prioritize:
+
+- Efficient memory management.
+- Lightweight background services.
+- Battery efficiency.
+- Thermal awareness.
+- Responsive conversations.
+- Controlled model loading.
+- Android process-death recovery.
+- Proper permissions.
+- Resource-aware scheduling.
+
+Do not assume dedicated NPU availability or universal hardware acceleration.
+
+Avoid running large VLMs locally on the target phone unless actual testing demonstrates acceptable performance.
+
+### Important performance objective
+
+The conversational interface must remain responsive even while Lily performs background operations.
+
+Implement resource priorities so that:
+
+1. Active conversation receives high priority.
+2. Time-sensitive authorized tasks receive appropriate priority.
+3. Nonessential background tasks can be delayed or paused.
+4. Large model inference does not unnecessarily compromise the entire application.
+
+---
+
+# PART XII — VOICE AND COMPANION EXPERIENCE
+
+## 18. Conversation and Voice
+
+Prepare support for:
+
+- Speech-to-text.
+- Text-to-speech.
+- Streaming responses.
+- Conversation interruption.
+- Cancellation.
+- Context preservation.
+- Voice configuration.
+- Optional wake-word detection.
+
+Voice interaction should feel natural and continuous.
+
+The user should not have to restart a conversation after every individual command.
+
+Support asynchronous operations while maintaining conversation context.
+
+---
+
+# PART XIII — PRIVACY AND SECURITY
+
+## 19. Privacy-First Cybersecurity Architecture
+
+Implement:
+
+- Local-first processing.
+- Least-privilege permissions.
+- Secure local storage.
+- Encryption of sensitive information where appropriate.
+- Secure remote communication.
+- Authentication.
+- Explicit external-service authorization.
+- Audit logs.
+- Prompt-injection protection.
+- Malicious tool-instruction protection.
+- Input validation.
+- Safe file handling.
+- Network access controls.
+- Agent isolation.
+- Plugin isolation.
+
+Never silently transmit conversations, personal files, memory, screen contents, or device information to third parties.
+
+External services must be optional and transparent.
+
+Do not describe Lily as completely offline if any required component depends on an external service.
+
+---
+
+# PART XIV — REMOTE CONNECTIVITY
+
+## 20. Future Desktop Integration
+
+Prepare the architecture for future communication between Lily's Android application and a desktop host.
+
+Potential functionality:
+
+- Remote AI inference.
+- Desktop model execution.
+- Browser automation.
+- Remote task execution.
+- File synchronization.
+- Device monitoring.
+- Secure communication.
+- Remote notifications.
+- Advanced VLM processing.
+
+The phone must remain independently useful when disconnected from the desktop.
+
+Do not make computer ownership a prerequisite for basic functionality.
+
+---
+
+# PART XV — COST AND TECHNOLOGY SELECTION
+
+## 21. Zero-Budget Development Priority
+
+Prefer:
+
+- Open-source technologies.
+- Local inference.
+- Free development tools.
+- Free Android APIs.
+- Local storage.
+- Self-hosted services.
+- Commercially compatible open-source licenses.
+
+No mandatory paid subscriptions, APIs, or cloud hosting.
+
+If a paid component becomes technically necessary for a particular feature:
+
+1. Explain why.
+2. Identify free alternatives.
+3. Explain the limitations.
+4. Recommend the most practical approach.
+
+Always verify licensing before incorporating a model, runtime, plugin, or library into a potentially commercial application.
+
+---
+
+# PART XVI — DEVELOPMENT MILESTONES
+
+## 22. Implementation Roadmap
+
+These milestones describe the intended architecture. They are not instructions to restart or disregard existing development progress.
+
+### Milestone 1 — Foundation
+- Lily Core.
+- Local storage.
+- Application structure.
+- Permissions.
+- Basic interface.
+
+### Milestone 2 — Built-in Brain
+- Lightweight conversational model.
+- Deterministic orchestration.
+- Offline conversation.
+- Basic automation.
+
+### Milestone 3 — Brain Management
+- Model import.
+- Compatibility validation.
+- Loading and unloading.
+- Primary brain selection.
+- Automatic fallback.
+
+### Milestone 4 — Automation
+- Android app launching.
+- Supported UI automation.
+- Screen reading.
+- OCR.
+- Reminders.
+- Task execution.
+
+### Milestone 5 — Companion Experience
+- Voice.
+- Contextual memory.
+- Improved conversation.
+- Background processing.
+
+### Milestone 6 — Autonomous Intelligence
+- Agent runtime.
+- Goal decomposition.
+- Planning.
+- Task execution.
+- Checkpoints.
+- Recovery.
+- Proactive assistance.
+
+### Milestone 7 — Advanced Intelligence
+- Multi-agent orchestration.
+- Model routing.
+- Specialized inference.
+- Advanced visual intelligence.
+- Plugin and skill architecture.
+
+### Milestone 8 — Reliability and Continuity
+- Persistent project-state documentation.
+- Self-diagnostics.
+- Recovery mechanisms.
+- Comprehensive testing.
+- Performance optimization.
+
+### Milestone 9 — Advanced Expansion
+- Remote desktop integration.
+- Advanced local models.
+- Browser automation.
+- Additional capabilities.
+
+Do not implement milestones mechanically.
+
+Inspect the existing implementation and prioritize dependencies, stability, and the fastest practical route to a working system.
+
+---
+
+# PART XVII — TESTING AND QUALITY ASSURANCE
+
+## 23. Mandatory Testing
+
+Test important components independently and together.
+
+### Built-in brain
+- First installation.
+- Offline conversation.
+- Model initialization.
+- Memory integration.
+- Basic commands.
+
+### Model management
+- Import valid model.
+- Import invalid model.
+- Load and unload.
+- Switch models.
+- Remove model.
+- Fallback after failure.
+
+### Autonomous execution
+- Goal decomposition.
+- Task scheduling.
+- Tool authorization.
+- Successful execution.
+- Failed execution.
+- Retry.
+- Pause and resume.
+
+### Background processing
+- Application restart.
+- Process termination.
+- Task recovery.
+- Resource prioritization.
+- Notification delivery.
+
+### Visual intelligence
+- OCR accuracy.
+- Screen-content extraction.
+- UI recognition.
+- Permission handling.
+- Failure reporting.
+
+### Memory
+- Persistence.
+- Retrieval.
+- Updates.
+- Model switching.
+- Export and deletion.
+
+### Multi-agent system
+- Agent registration.
+- Task delegation.
+- Result aggregation.
+- Failure isolation.
+- Permission enforcement.
+
+### Plugins and skills
+- Installation.
+- Validation.
+- Compatibility.
+- Permission enforcement.
+- Disabling.
+- Uninstallation.
+
+### Security
+- Unauthorized tool access.
+- Malicious instructions.
+- Invalid inputs.
+- Sensitive data handling.
+- Remote authentication.
+
+Do not claim tests passed unless they were actually executed.
+
+---
+
+# PART XVIII — VERSIONING AND DEVELOPMENT CONTINUITY
+
+## 24. Permanent Master Prompt Versioning Policy
+
+This policy applies to every future master prompt update.
+
+Whenever a new master prompt is provided:
+
+1. Treat it as the authoritative current specification.
+2. Identify its version.
+3. Compare it with the previous version.
+4. Compare it with the existing implementation.
+5. Identify added, modified, retained, and removed requirements.
+6. Preserve unchanged functionality.
+7. Identify implementation gaps.
+8. Identify architectural conflicts.
+9. Implement necessary changes incrementally.
+10. Test modified components.
+11. Check for regressions.
+12. Update project documentation and PROJECT_STATE.md.
+13. Report actual results.
+
+### Semantic Versioning
+
+Use the following numbering:
+
+- MAJOR: 2.0.0 → 3.0.0 for significant architectural or compatibility changes.
+- MINOR: 2.1.0 → 2.2.0 for new functionality and significant feature additions.
+- PATCH: 2.2.0 → 2.2.1 for corrections, refinements, and non-breaking changes.
+
+Every new master prompt must include:
+
+- Version number.
+- Release date.
+- Previous version.
+- Change summary.
+- Complete current requirements.
+- Explicit existing-project update instructions.
+
+The newest master prompt supersedes previous specifications.
+
+Do not treat a new prompt as a new project.
+
+---
+
+# PART XIX — REQUIRED RESPONSE TO FUTURE UPDATES
+
+## 25. Implementation Reporting
+
+For every substantial master prompt update, report:
+
+### A. Existing implementation
+What is already working?
+
+### B. Implementation gaps
+What is missing or incomplete?
+
+### C. Architectural conflicts
+What needs modification, and why?
+
+### D. Changes made
+Which files and components were modified?
+
+### E. Verification
+Which tests were actually executed, and what were their results?
+
+### F. Remaining work
+What is still incomplete?
+
+Distinguish clearly between implemented, partially implemented, planned, and untested functionality.
+
+Do not report planned functionality as completed functionality.
+
+---
+
+# PART XX — FINAL ENGINEERING PRINCIPLES
+
+## 26. Non-Negotiable Principles
+
+1. Lily Core must own its operational identity.
+2. The built-in brain must make Lily useful immediately.
+3. Advanced LLMs must remain interchangeable.
+4. Memory must remain independent of models.
+5. Automation must be permission-controlled.
+6. Autonomous agents must operate within Lily Core's security boundaries.
+7. Background tasks must not destroy conversational responsiveness.
+8. Visual processing must be modular.
+9. Plugins must not receive unrestricted access.
+10. Proactive behavior must respect user control.
+11. The system must recover gracefully from failures.
+12. Existing functionality must be preserved during development updates.
+13. Every substantial implementation must be tested.
+14. Technical limitations must be communicated honestly.
+15. Zero-budget and offline-first operation must remain priorities.
+
+## 27. Final Instruction
+
+Treat Project Lily as a continuously evolving personal AI system.
+
+Do not build a chatbot that happens to have automation features.
+
+Build an independent AI infrastructure with:
+
+- A permanent core.
+- An interchangeable intelligence engine.
+- A modular capability system.
+- An autonomous agent runtime.
+- Persistent memory.
+- Background task execution.
+- Visual intelligence.
+- Proactive assistance.
+- Model routing.
+- Multi-agent cooperation.
+- Secure extensibility.
+- Self-diagnostics and recovery.
+
+The AI model is an interchangeable intelligence provider, not the application itself.
+
+The system must remain useful even with the smallest built-in brain, and its capabilities must grow without requiring a complete architectural redesign.
+
+Think critically. Investigate before choosing technologies. Preserve existing work. Implement incrementally. Test before claiming success.
+
+If you think we should discuss something before starting or modifying the implementation, let me know.
