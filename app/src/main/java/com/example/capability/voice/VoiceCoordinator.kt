@@ -257,7 +257,8 @@ class VoiceCoordinator(
         }.getOrNull()
     }
 
-    fun openVoiceSession() {
+    fun openVoiceSession(startListeningNow: Boolean = true) {
+        WakeWordEventBus.setVoiceSessionActive(true)
         detectSttAndAudioHardware()
         val gov = governor.evaluate()
         val lowBatPtt = !gov.isCharging && gov.batteryPercent in 1..15
@@ -275,7 +276,9 @@ class VoiceCoordinator(
         if (currentPrefs.voiceSleepTimerMinutes > 0) {
             startSleepTimer(currentPrefs.voiceSleepTimerMinutes)
         }
-        startListening()
+        if (startListeningNow) {
+            startListening()
+        }
     }
 
     fun closeVoiceSession() {
@@ -284,6 +287,7 @@ class VoiceCoordinator(
         stopSpeechOutput()
         stopListeningInternal()
         abandonAudioFocus()
+        WakeWordEventBus.setVoiceSessionActive(false)
         runCatching { audioManager?.mode = AudioManager.MODE_NORMAL }
         _state.update {
             it.copy(
@@ -573,6 +577,7 @@ class VoiceCoordinator(
     fun release() {
         fillerJob?.cancel()
         sleepJob?.cancel()
+        WakeWordEventBus.setVoiceSessionActive(false)
         stopSpeechOutput()
         stopListeningInternal()
         runCatching { textToSpeech?.shutdown() }

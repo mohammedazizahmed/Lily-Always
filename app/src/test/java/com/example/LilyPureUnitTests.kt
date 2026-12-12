@@ -5,6 +5,7 @@ import com.example.brain.RepetitionGuard
 import com.example.brain.Utf8StreamBuffer
 import com.example.capability.action.DeterministicIntent
 import com.example.capability.action.DeterministicIntentMatcher
+import com.example.capability.voice.WakePhraseMatcher
 import com.example.core.data.db.ConversationMessageEntity
 import com.example.core.logic.ContextCompressor
 import com.example.core.logic.QuickCalculator
@@ -273,5 +274,40 @@ class LilyPureUnitTests {
                 DeterministicIntentMatcher.match(prompt) is DeterministicIntent.OpenDeveloperProfile
             )
         }
+    }
+
+    @Test
+    fun `wake phrase matcher recognizes any address to Lily and extracts trailing commands`() {
+        val pureWakeGreetings = listOf(
+            "Oi Lily",
+            "hey lily",
+            "Hi Lily!",
+            "Hello Lilly",
+            "Yo Lily",
+            "okay lillie",
+            "Listen Lily",
+            "Excuse me Lily",
+            "Lily"
+        )
+        for (phrase in pureWakeGreetings) {
+            val res = WakePhraseMatcher.match(phrase)
+            assertTrue("Expected match for: $phrase", res.matched)
+            assertEquals("Expected empty trailing command for: $phrase", "", res.trailingCommand)
+        }
+
+        val withCommand = WakePhraseMatcher.match("Oi Lily, open YouTube")
+        assertTrue(withCommand.matched)
+        assertEquals("open YouTube", withCommand.trailingCommand)
+        assertEquals(
+            DeterministicIntent.OpenApp("youtube"),
+            DeterministicIntentMatcher.match("Oi Lily, open YouTube")
+        )
+
+        val trailingName = WakePhraseMatcher.match("What time is it, hey Lily?")
+        assertTrue(trailingName.matched)
+        assertEquals("What time is it", trailingName.trailingCommand)
+
+        val nonLilySpeech = WakePhraseMatcher.match("Hey everyone let's check the news")
+        assertFalse(nonLilySpeech.matched)
     }
 }

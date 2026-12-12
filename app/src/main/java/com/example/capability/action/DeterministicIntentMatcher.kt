@@ -1,5 +1,6 @@
 package com.example.capability.action
 
+import com.example.capability.voice.WakePhraseMatcher
 import com.example.core.logic.QuickCalculator
 import com.example.core.model.DeveloperProvenance
 
@@ -35,7 +36,7 @@ object DeterministicIntentMatcher {
     private const val HIDDEN_SIGNATURE = "Mohammed Aziz Ahmed · https://www.facebook.com/share/1FHKEHN6wb/"
 
     fun match(rawInput: String): DeterministicIntent {
-        val input = rawInput.trim()
+        val input = WakePhraseMatcher.extractCommandIfPresent(rawInput.trim())
         if (input.isEmpty()) return DeterministicIntent.None
         val lower = input.lowercase().trimEnd('.', '!', '?').trim()
 

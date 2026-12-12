@@ -214,7 +214,7 @@ fun CompanionScreen(
                         Text(
                             text = buildString {
                                 append("${activePersona.name} · ${autonomyLevel.label}")
-                                if (wakeWordRunning) append(" · \"Hey Lily\" on")
+                                if (wakeWordRunning) append(" · Wake on")
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

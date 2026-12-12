@@ -13,11 +13,18 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
+import android.os.Bundle
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -32,7 +39,14 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.util.Locale
 import kotlin.math.sqrt
+
+data class WakeTriggerEvent(
+    val matchedPhrase: String,
+    val trailingCommand: String = ""
+)
 
 object WakeWordEventBus {
     private val _isRunning = MutableStateFlow(false)
@@ -41,28 +55,43 @@ object WakeWordEventBus {
     private val _lastTriggerNote = MutableStateFlow("Inactive")
     val lastTriggerNote: StateFlow<String> = _lastTriggerNote.asStateFlow()
 
-    private val _wakeTriggered = MutableSharedFlow<String>(extraBufferCapacity = 4)
-    val wakeTriggered: SharedFlow<String> = _wakeTriggered.asSharedFlow()
+    private val _wakeTriggered = MutableSharedFlow<WakeTriggerEvent>(extraBufferCapacity = 4)
+    val wakeTriggered: SharedFlow<WakeTriggerEvent> = _wakeTriggered.asSharedFlow()
+
+    @Volatile
+    internal var isVoiceSessionActive: Boolean = false
+        private set
+
+    internal fun setVoiceSessionActive(active: Boolean) {
+        isVoiceSessionActive = active
+    }
 
     internal fun setRunning(running: Boolean, note: String) {
         _isRunning.value = running
         _lastTriggerNote.value = note
     }
 
-    internal fun emitTriggered(phrase: String) {
-        _lastTriggerNote.value = "Detected speech trigger for \"$phrase\""
-        _wakeTriggered.tryEmit(phrase)
+    internal fun emitTriggered(phrase: String, trailingCommand: String = "") {
+        val summary = if (trailingCommand.isNotBlank()) {
+            "Heard \"$phrase\" -> \"$trailingCommand\""
+        } else {
+            "Heard \"$phrase\""
+        }
+        _lastTriggerNote.value = summary
+        _wakeTriggered.tryEmit(WakeTriggerEvent(phrase, trailingCommand))
     }
 }
 
 /**
- * Compliant Android 14–16 foreground microphone listener for "Hey Lily" wake-word monitoring.
- * Uses low-power AudioRecord RMS voice-activity gating (never saving audio to disk)
- * and displays a persistent notification with an immediate Stop button.
+ * Compliant Android 14–16 foreground microphone listener for Lily wake-word detection.
+ * Stage 1: Low-power AudioRecord VAD gate (never writes audio to disk).
+ * Stage 2: On-device SpeechRecognizer verification using [WakePhraseMatcher] so any natural
+ * address to Lily ("oi lily", "hey lily", "hi lily", "lily ...", etc.) triggers cleanly.
  */
 class WakeWordForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private var monitorJob: Job? = null
     private var wakePhrase: String = "Hey Lily"
     private var sensitivity: Float = 0.6f
@@ -95,11 +124,11 @@ class WakeWordForegroundService : Service() {
             startForeground(NOTIFICATION_ID, notification)
         }
 
-        startLowPowerVadLoop()
+        startTwoStageWakeLoop()
         return START_STICKY
     }
 
-    private fun startLowPowerVadLoop() {
+    private fun startTwoStageWakeLoop() {
         monitorJob?.cancel()
         monitorJob = serviceScope.launch {
             val sampleRate = 16000
@@ -109,67 +138,214 @@ class WakeWordForegroundService : Service() {
                 AudioFormat.ENCODING_PCM_16BIT
             ).coerceAtLeast(2048)
 
-            val recorder = try {
-                AudioRecord(
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                    sampleRate,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    minBuf
-                )
-            } catch (e: SecurityException) {
-                stopSelfCleanly("Microphone access denied by system")
-                return@launch
-            } catch (e: Exception) {
-                stopSelfCleanly("AudioRecord unavailable: ${e.message}")
-                return@launch
-            }
-
-            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-                recorder.release()
-                stopSelfCleanly("AudioRecord failed to initialize")
-                return@launch
-            }
-
-            WakeWordEventBus.setRunning(true, "Listening for \"$wakePhrase\" (low-power VAD active)")
-            val buffer = ShortArray(minBuf / 2)
             // Higher sensitivity lowers RMS energy threshold
-            val rmsThreshold = (2800.0 - (sensitivity.coerceIn(0.1f, 1.0f) * 1900.0)).coerceAtLeast(650.0)
-            var consecutiveActiveFrames = 0
+            val rmsThreshold = (2600.0 - (sensitivity.coerceIn(0.1f, 1.0f) * 1850.0)).coerceAtLeast(550.0)
             var cooldownUntil = 0L
 
-            try {
-                recorder.startRecording()
-                while (isActive) {
-                    val read = recorder.read(buffer, 0, buffer.size)
-                    if (read > 0) {
-                        var sumSq = 0.0
-                        for (i in 0 until read) {
-                            val s = buffer[i].toDouble()
-                            sumSq += s * s
-                        }
-                        val rms = sqrt(sumSq / read)
-                        val now = System.currentTimeMillis()
-                        if (rms > rmsThreshold && now > cooldownUntil) {
-                            consecutiveActiveFrames++
-                            if (consecutiveActiveFrames >= 4) {
-                                consecutiveActiveFrames = 0
-                                cooldownUntil = now + 4_500L
-                                WakeWordEventBus.emitTriggered(wakePhrase)
-                            }
-                        } else {
-                            consecutiveActiveFrames = 0
-                        }
-                    }
-                    delay(45L)
+            WakeWordEventBus.setRunning(
+                true,
+                "Listening for \"Hey Lily\", \"Oi Lily\", \"Hi Lily\"..."
+            )
+
+            while (isActive) {
+                // Pause wake capture while full Voice Mode owns the microphone
+                if (WakeWordEventBus.isVoiceSessionActive) {
+                    delay(400L)
+                    continue
                 }
-            } finally {
-                runCatching {
-                    recorder.stop()
-                    recorder.release()
+
+                val nowWait = System.currentTimeMillis()
+                if (nowWait < cooldownUntil) {
+                    delay(250L)
+                    continue
+                }
+
+                val speechDetected = waitForSpeechEnergyBurst(sampleRate, minBuf, rmsThreshold)
+                if (!isActive || !speechDetected) {
+                    delay(150L)
+                    continue
+                }
+
+                // Mic is now released so SpeechRecognizer can verify if user addressed Lily
+                if (!isSpeechRecognizerAvailable()) {
+                    cooldownUntil = System.currentTimeMillis() + 4_500L
+                    WakeWordEventBus.emitTriggered(wakePhrase)
+                    continue
+                }
+
+                WakeWordEventBus.setRunning(true, "Checking if you addressed Lily...")
+                val transcript = captureShortVerificationTranscript()
+                val match = WakePhraseMatcher.match(transcript, wakePhrase)
+
+                if (match.matched) {
+                    cooldownUntil = System.currentTimeMillis() + 4_000L
+                    WakeWordEventBus.emitTriggered(
+                        phrase = match.matchedAddress.ifBlank { wakePhrase },
+                        trailingCommand = match.trailingCommand
+                    )
+                } else {
+                    WakeWordEventBus.setRunning(
+                        true,
+                        "Listening for \"Hey Lily\", \"Oi Lily\", \"Hi Lily\"..."
+                    )
+                    cooldownUntil = System.currentTimeMillis() + 400L
                 }
             }
         }
+    }
+
+    /**
+     * Captures short PCM frames in RAM only until speech-level RMS energy is detected,
+     * then immediately stops & releases [AudioRecord] so STT can use the microphone cleanly.
+     */
+    private suspend fun waitForSpeechEnergyBurst(
+        sampleRate: Int,
+        minBuf: Int,
+        rmsThreshold: Double
+    ): Boolean {
+        val recorder = try {
+            AudioRecord(
+                MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                sampleRate,
+                AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT,
+                minBuf
+            )
+        } catch (e: SecurityException) {
+            stopSelfCleanly("Microphone access denied by system")
+            return false
+        } catch (e: Exception) {
+            stopSelfCleanly("AudioRecord unavailable: ${e.message}")
+            return false
+        }
+
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            recorder.release()
+            delay(500L)
+            return false
+        }
+
+        val buffer = ShortArray(minBuf / 2)
+        var consecutiveActiveFrames = 0
+        try {
+            recorder.startRecording()
+            while (serviceScope.isActive && !WakeWordEventBus.isVoiceSessionActive) {
+                val read = recorder.read(buffer, 0, buffer.size)
+                if (read > 0) {
+                    var sumSq = 0.0
+                    for (i in 0 until read) {
+                        val s = buffer[i].toDouble()
+                        sumSq += s * s
+                    }
+                    val rms = sqrt(sumSq / read)
+                    if (rms > rmsThreshold) {
+                        consecutiveActiveFrames++
+                        if (consecutiveActiveFrames >= 3) {
+                            return true
+                        }
+                    } else {
+                        consecutiveActiveFrames = 0
+                    }
+                }
+                delay(40L)
+            }
+            return false
+        } finally {
+            runCatching {
+                recorder.stop()
+                recorder.release()
+            }
+        }
+    }
+
+    private fun isSpeechRecognizerAvailable(): Boolean {
+        val onDevice = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(this) }.getOrDefault(false)
+        } else {
+            false
+        }
+        return onDevice || runCatching { SpeechRecognizer.isRecognitionAvailable(this) }.getOrDefault(false)
+    }
+
+    private suspend fun captureShortVerificationTranscript(): String {
+        val deferred = CompletableDeferred<String>()
+        var latestPartial = ""
+        var recognizerRef: SpeechRecognizer? = null
+
+        mainHandler.post {
+            val useOnDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(this) }.getOrDefault(false)
+
+            val recognizer = runCatching {
+                if (useOnDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
+                } else {
+                    SpeechRecognizer.createSpeechRecognizer(this)
+                }
+            }.getOrNull()
+
+            if (recognizer == null) {
+                deferred.complete("")
+                return@post
+            }
+            recognizerRef = recognizer
+
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) = Unit
+                override fun onBeginningOfSpeech() = Unit
+                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+                override fun onEndOfSpeech() = Unit
+                override fun onEvent(eventType: Int, params: Bundle?) = Unit
+
+                override fun onPartialResults(partialResults: Bundle?) {
+                    val partial = partialResults
+                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull()
+                        ?.trim()
+                        .orEmpty()
+                    if (partial.isNotEmpty()) {
+                        latestPartial = partial
+                    }
+                }
+
+                override fun onResults(results: Bundle?) {
+                    val best = results
+                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull()
+                        ?.trim()
+                        .orEmpty()
+                    if (!deferred.isCompleted) {
+                        deferred.complete(best.ifEmpty { latestPartial })
+                    }
+                }
+
+                override fun onError(error: Int) {
+                    if (!deferred.isCompleted) {
+                        deferred.complete(latestPartial)
+                    }
+                }
+            })
+
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            runCatching { recognizer.startListening(intent) }
+                .onFailure { if (!deferred.isCompleted) deferred.complete("") }
+        }
+
+        val result = withTimeoutOrNull(3_600L) { deferred.await() } ?: latestPartial
+        mainHandler.post {
+            runCatching {
+                recognizerRef?.cancel()
+                recognizerRef?.destroy()
+            }
+        }
+        return result
     }
 
     private fun stopSelfCleanly(note: String) {

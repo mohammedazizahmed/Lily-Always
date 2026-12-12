@@ -77,7 +77,7 @@ fun VoiceAndWakeTabContent(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text("Wake-Word Listener (\"Hey Lily\")", style = MaterialTheme.typography.titleMedium)
+                    Text("Wake-Word Listener (Any \"Lily\" Address)", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = wakeWordStatusNote,
@@ -86,7 +86,7 @@ fun VoiceAndWakeTabContent(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Runs only when enabled via a compliant Android foreground microphone service with a visible notification. Android restricts background mic start when killed or locked.",
+                        text = "Recognizes anything addressing her (\"Oi Lily\", \"Hey Lily\", \"Hi Lily\", \"Lily...\") plus your custom phrase via a compliant foreground mic service. Android restricts background mic start when killed or locked.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -109,7 +109,7 @@ fun VoiceAndWakeTabContent(
                     OutlinedTextField(
                         value = phraseInput,
                         onValueChange = { phraseInput = it },
-                        label = { Text("Wake Phrase") },
+                        label = { Text("Extra Custom Wake Phrase") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )

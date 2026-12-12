@@ -185,8 +185,13 @@ class LilyViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         viewModelScope.launch {
-            WakeWordEventBus.wakeTriggered.collect {
-                voiceCoordinator.openVoiceSession()
+            WakeWordEventBus.wakeTriggered.collect { event ->
+                if (event.trailingCommand.isNotBlank()) {
+                    voiceCoordinator.openVoiceSession(startListeningNow = false)
+                    sendVoiceTranscript(event.trailingCommand)
+                } else {
+                    voiceCoordinator.openVoiceSession(startListeningNow = true)
+                }
             }
         }
     }
