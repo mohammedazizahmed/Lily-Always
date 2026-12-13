@@ -201,10 +201,19 @@ class VoiceCoordinator(
                         }
                 }.getOrDefault(emptyList())
 
+                val allVoices = tts?.voices.orEmpty()
+                val femaleVoice = allVoices.firstOrNull { v ->
+                    val n = v.name.lowercase()
+                    (n.contains("female") || n.contains("en-us-x-sfg") || n.contains("zira") || n.contains("samantha") || n.contains("victoria") || n.contains("karen") || n.contains("moira") || n.contains("fiona")) &&
+                        v.locale.language.equals("en", ignoreCase = true)
+                } ?: allVoices.firstOrNull { it.locale.language.equals("en", ignoreCase = true) }
+
                 if (currentPrefs.voiceTtsVoiceName.isNotBlank()) {
-                    runCatching { tts?.voices?.firstOrNull { it.name == currentPrefs.voiceTtsVoiceName } }
+                    runCatching { allVoices.firstOrNull { it.name == currentPrefs.voiceTtsVoiceName } }
                         .getOrNull()
                         ?.let { tts?.voice = it }
+                } else if (femaleVoice != null) {
+                    runCatching { tts?.voice = femaleVoice }
                 }
 
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {

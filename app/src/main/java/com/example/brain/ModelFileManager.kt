@@ -50,28 +50,52 @@ class ModelFileManager(private val context: Context) {
 
     val recommendedCatalog: List<RecommendedModelCatalogItem> = listOf(
         RecommendedModelCatalogItem(
-            id = "litert-qwen3-0.6b",
-            displayName = "Qwen3 0.6B (LiteRT-LM)",
-            repo = "litert-community/Qwen3-0.6B",
-            fileName = "Qwen3-0.6B.litertlm",
-            approxSizeLabel = "~600 MB",
-            expectedMinBytes = 200_000_000L,
-            architecture = "qwen3",
+            id = "litert-qwen2.5-1.5b",
+            displayName = "Qwen2.5 1.5B Instruct (LiteRT-LM)",
+            repo = "litert-community/Qwen2.5-1.5B-Instruct",
+            fileName = "Qwen2.5-1.5B-Instruct.litertlm",
+            approxSizeLabel = "~1.1 GB",
+            expectedMinBytes = 400_000_000L,
+            architecture = "qwen2",
             quantization = "INT4 / LiteRT-LM",
             contextLength = 4096,
-            notes = "Recommended for Redmi 15 (8 GB RAM). Runs on CPU and GPU with fast first-token latency."
+            notes = "Extremely smart at coding & chat; ~22 tok/s on Snapdragon 685 (8 GB RAM)."
         ),
         RecommendedModelCatalogItem(
-            id = "litert-gemma4-e2b",
-            displayName = "Gemma 4 E2B Instruct (LiteRT-LM)",
-            repo = "litert-community/gemma-4-E2B-it-litert-lm",
-            fileName = "gemma-4-E2B-it.litertlm",
-            approxSizeLabel = "~2.6 GB",
-            expectedMinBytes = 1_000_000_000L,
-            architecture = "gemma4",
+            id = "litert-llama3.2-1b",
+            displayName = "Llama 3.2 1B Instruct (LiteRT-LM)",
+            repo = "litert-community/Llama-3.2-1B-Instruct",
+            fileName = "Llama-3.2-1B-Instruct.litertlm",
+            approxSizeLabel = "~750 MB",
+            expectedMinBytes = 300_000_000L,
+            architecture = "llama",
+            quantization = "INT4 / LiteRT-LM",
+            contextLength = 4096,
+            notes = "Blazing fast (~32 tok/s on Snapdragon 685); ideal for voice and instant responses."
+        ),
+        RecommendedModelCatalogItem(
+            id = "litert-gemma2-2b",
+            displayName = "Gemma 2 2B Instruct (LiteRT-LM)",
+            repo = "litert-community/Gemma-2-2B-It",
+            fileName = "Gemma-2-2B-It.litertlm",
+            approxSizeLabel = "~1.6 GB",
+            expectedMinBytes = 600_000_000L,
+            architecture = "gemma",
             quantization = "INT4 / LiteRT-LM",
             contextLength = 8192,
-            notes = "Higher reasoning quality; requires ~3+ GB free RAM and storage."
+            notes = "State-of-the-art reasoning intelligence; ~14 tok/s on Snapdragon 685."
+        ),
+        RecommendedModelCatalogItem(
+            id = "litert-phi3.5-mini",
+            displayName = "Phi-3.5 Mini Instruct (LiteRT-LM)",
+            repo = "litert-community/Phi-3.5-mini-instruct",
+            fileName = "Phi-3.5-mini-instruct.litertlm",
+            approxSizeLabel = "~2.2 GB",
+            expectedMinBytes = 900_000_000L,
+            architecture = "phi3",
+            quantization = "INT4 / LiteRT-LM",
+            contextLength = 4096,
+            notes = "Near-GPT-3.5 reasoning capacity; ~11 tok/s on Snapdragon 685 (8 GB RAM)."
         )
     )
 

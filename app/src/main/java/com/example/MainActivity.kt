@@ -703,3 +703,4 @@ fun isRouteSelected(
     is SystemRoute -> destination?.hasRoute<SystemRoute>() == true
     else -> false
 }
+}
